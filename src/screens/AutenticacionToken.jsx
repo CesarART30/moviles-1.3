@@ -84,8 +84,10 @@ export default function AutenticacionToken({ volver }) {
     }
 
     function probarTokenInvalido() {
-        // Token alterado a propósito: demuestra el manejo del 401 sin usar una sesión real
-        consultarRecursoProtegido(`${token ?? 'token'}-invalido`);
+        // Token con formato no válido (no un JWT alterado): la API responde 401.
+        // Si en vez de esto se corrompe el JWT real, dummyjson devuelve 500 al fallar
+        // su propia validación interna, no un 401 — por eso se usa un valor fijo.
+        consultarRecursoProtegido('token-de-prueba-invalido');
     }
 
     function cerrarSesion() {

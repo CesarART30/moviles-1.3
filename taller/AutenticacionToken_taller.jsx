@@ -79,8 +79,9 @@ export default function AutenticacionToken_taller() {
   }
 
   function probarTokenInvalido() {
-    // Se altera el token a propósito para provocar el 401 sin cerrar la sesión real
-    consultarRecursoProtegido(`${token}-invalido`);
+    // Token con formato no válido (no el JWT real alterado): así la API responde 401.
+    // Si se corrompe el JWT real, dummyjson devuelve 500 en vez de 401.
+    consultarRecursoProtegido('token-de-prueba-invalido');
   }
 
   function cerrarSesion() {
