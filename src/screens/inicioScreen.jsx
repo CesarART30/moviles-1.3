@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { colores, vidrio, vidrioOscuro, textoAjustable } from '../theme';
 
-export default function InicioScreen({ abrirConsulta }) {
+export default function InicioScreen({ abrirConsulta, abrirAutenticacion }) {
     return (
         <ScrollView style={styles.container} contentContainerStyle={styles.contenido} showsVerticalScrollIndicator={false}>
             {/* Header con Botón de Perfil */}
@@ -36,6 +36,15 @@ export default function InicioScreen({ abrirConsulta }) {
                     <Text style={styles.textoBoton}>Consulta externa</Text>
                 </Pressable>
             </View>
+
+            {/* Autenticación por token */}
+            <Pressable style={styles.tarjetaAncha} onPress={abrirAutenticacion} accessibilityRole="button">
+                <View>
+                    <Text style={styles.textoBotonAncho}>Autenticación por token</Text>
+                    <Text style={styles.subTextoBotonAncho}>Login, token y recurso protegido</Text>
+                </View>
+                <Text style={styles.iconoAncho} accessible={false}>→</Text>
+            </Pressable>
 
             {/* Sección de Asistencia */}
             <Text style={styles.sectionTitle}>Información Hoy</Text>
@@ -150,6 +159,31 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '600',
         color: colores.blanco,
+    },
+
+    /* Autenticación por token */
+    tarjetaAncha: {
+        ...vidrioOscuro,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: 18,
+        marginBottom: 28,
+    },
+    textoBotonAncho: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: colores.blanco,
+    },
+    subTextoBotonAncho: {
+        fontSize: 12,
+        color: 'rgba(255, 255, 255, 0.65)',
+        marginTop: 2,
+    },
+    iconoAncho: {
+        fontSize: 20,
+        fontWeight: '700',
+        color: colores.rojo,
     },
 
     /* Información Hoy */

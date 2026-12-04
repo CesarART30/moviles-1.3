@@ -8,6 +8,7 @@ import InventarioScreen from './src/screens/solicitudScreen';
 import GestionScreen from './src/screens/perfilScreen';
 import InicioScreen from './src/screens/inicioScreen';
 import ConsultaExterna from './src/screens/ConsultaExterna';
+import AutenticacionToken from './src/screens/AutenticacionToken';
 import ReporteScreen from './src/screens/reporteScreen';
 import MenuInferior from './src/components/menuInferior';
 import Fondo from './src/components/fondo';
@@ -65,6 +66,8 @@ export default function App() {
     pantalla = <ReporteScreen reportes={reportes} setReportes={setReportes}/>
   } else if (pantallaActual === 'consultaExterna'){
     pantalla = <ConsultaExterna volver={() => setPantallaActual('inicio')}/>
+  } else if (pantallaActual === 'autenticacionToken'){
+    pantalla = <AutenticacionToken volver={() => setPantallaActual('inicio')}/>
   } else if (pantallaActual === 'notificaciones'){
     pantalla = NotificacionesPush
       ? <NotificacionesPush/>
@@ -72,7 +75,12 @@ export default function App() {
           <Titulo texto="Notificaciones" subtitulo="No disponibles en Expo Go: ábrelas en la app de desarrollo (APK)."/>
         </View>
   } else{
-    pantalla = <InicioScreen abrirConsulta={() => setPantallaActual('consultaExterna')}/>
+    pantalla = (
+      <InicioScreen
+        abrirConsulta={() => setPantallaActual('consultaExterna')}
+        abrirAutenticacion={() => setPantallaActual('autenticacionToken')}
+      />
+    )
   }
 
   return(
