@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Autenticación por token — Inventrex</title>
+  <style>
+    @page { size: letter; margin: 1.4cm 1.5cm; }
+    body {
+      font-family: Calibri, "Segoe UI", sans-serif;
+      color: #1a1a1a;
+      max-width: 760px;
+      margin: 0 auto;
+      line-height: 1.4;
+    }
+    h1 { font-family: Georgia, "Times New Roman", serif; font-size: 20px; margin: 0 0 2px; }
+    h2 { font-size: 14px; margin: 14px 0 4px; }
+    .meta { color: #555; margin: 0 0 8px; font-size: 12.5px; }
+    p, li { font-size: 13px; margin: 0 0 6px; }
+    ol, ul { margin: 0 0 6px; padding-left: 18px; }
+    code { font-family: Consolas, monospace; font-size: 12px; }
+    a { color: #9f1239; }
+    .capturas { display: flex; gap: 16px; align-items: flex-start; margin: 8px 0 4px; }
+    figure { margin: 0; flex: 1; }
+    img { width: 100%; height: auto; border: 1px solid #e4e4e7; border-radius: 8px; }
+    figcaption { font-size: 12px; color: #3f3f46; margin-top: 4px; }
+    .esquema {
+      border: 1px solid #e4e4e7;
+      background: #fafafa;
+      padding: 8px 10px;
+      font-family: Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.45;
+      white-space: pre;
+      margin: 4px 0 8px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Autenticación por token en Inventrex</h1>
+  <p class="meta">
+    Actividad individual · código en <code>src/screens/AutenticacionToken.jsx</code> ·
+    se abre desde Inicio → Autenticación por token
+  </p>
+
+  <h2>1. API de laboratorio</h2>
+  <p>
+    La pantalla usa <a href="https://dummyjson.com/docs/auth">DummyJSON Auth</a>.
+    <code>POST https://dummyjson.com/auth/login</code> recibe el usuario y la contraseña de prueba
+    y devuelve un <code>accessToken</code>. <code>GET https://dummyjson.com/auth/me</code> es el
+    recurso protegido: solo responde si la petición lleva ese token.
+  </p>
+
+  <h2>2. Flujo</h2>
+  <div class="esquema">Formulario (usuario + contraseña oculta)
+        │  POST /auth/login
+        ▼
+¿HTTP 200? ── no ──► aviso con el código (400 si las credenciales no sirven)
+        │ sí
+        ▼
+Guardar accessToken en el estado de la pantalla
+Borrar la contraseña del estado
+Mostrar solo un recorte del token
+        │  GET /auth/me
+        │  Authorization: Bearer &lt;token&gt;
+        ▼
+200 → nombre, correo y usuario
+401 → borrar token y volver al formulario
+Cerrar sesión → mismo efecto, sin llamar al servidor</div>
+  <p>
+    El token vive solo en memoria. Cerrar sesión, recibir un 401 o recargar la página lo elimina.
+    No se escribe en <code>console.log</code> ni se pinta completo: <code>tokenCorto</code> deja
+    el inicio y el final, y el resto se sustituye por puntos suspensivos.
+  </p>
+
+  <h2>3. Acceso autorizado</h2>
+  <p>
+    Con el token válido, «Consultar recurso protegido» envía el encabezado
+    <code>Authorization: Bearer …</code>. El servidor identifica a la cuenta y devuelve el perfil.
+    En la captura el token aparece recortado y la contraseña ya no está en el formulario.
+  </p>
+  <div class="capturas">
+    <figure>
+      <img src="auth-acceso-autorizado.png" alt="Perfil devuelto con un token válido" />
+      <figcaption>Figura 1. Recurso protegido con token válido. El token se muestra recortado.</figcaption>
+    </figure>
+    <figure>
+      <img src="auth-acceso-denegado.png" alt="Aviso de HTTP 401 tras un token inválido" />
+      <figcaption>Figura 2. HTTP 401: la sesión local se cierra y vuelve el formulario.</figcaption>
+    </figure>
+  </div>
+
+  <h2>4. Acceso denegado y cierre de sesión</h2>
+  <p>
+    «Probar con token inválido (401)» repite la misma consulta con un valor que no es un token
+    emitido por el servidor. DummyJSON responde 401. La pantalla muestra el aviso, borra el token
+    y el perfil, y deja otra vez el inicio de sesión. Un token caducado seguiría el mismo camino:
+    el código trata cualquier 401 como sesión no válida.
+  </p>
+  <p>
+    «Cerrar sesión» no llama a la API. Limpia token, perfil, mensaje de error y contraseña, y
+    restaura el formulario. Quien quiera volver a entrar tiene que autenticarse de nuevo; el
+    token anterior deja de enviarse.
+  </p>
+  <p>
+    Si no hay red, <code>fetch</code> cae en <code>catch</code> y se avisa que no se pudo contactar
+    el servidor. Ese caso no borra un token que ya era válido: el fallo es de conexión, no de
+    autorización.
+  </p>
+</body>
+</html>
