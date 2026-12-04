@@ -102,7 +102,10 @@ export default function AutenticacionToken_taller() {
           <TextInput style={styles.input} value={usuario} onChangeText={setUsuario} autoCapitalize="none" />
           <Text style={styles.label}>Contraseña</Text>
           <TextInput style={styles.input} value={clave} onChangeText={setClave} secureTextEntry />
-          <Text style={styles.ayuda}>Prueba con usuario «emilys» y contraseña «emilyspass».</Text>
+          <Text style={styles.ayuda}>
+            Usa el usuario de prueba de DummyJSON. La contraseña no se escribe en pantalla
+            y se borra del estado en cuanto el servidor responde.
+          </Text>
 
           <Pressable style={styles.boton} onPress={iniciarSesion} disabled={cargando} accessibilityRole="button">
             {cargando ? <ActivityIndicator color="#fff" /> : <Text style={styles.botonTexto}>Iniciar sesión</Text>}

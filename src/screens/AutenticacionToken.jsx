@@ -129,7 +129,8 @@ export default function AutenticacionToken({ volver }) {
                         secureTextEntry
                     />
                     <Text style={styles.ayuda}>
-                        Credenciales de prueba de la API: usuario «emilys», contraseña «emilyspass».
+                        Usa el usuario de prueba de DummyJSON. La contraseña no se muestra en pantalla
+                        y se borra del estado en cuanto el servidor responde.
                     </Text>
 
                     <Pressable
