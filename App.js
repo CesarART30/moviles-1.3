@@ -7,7 +7,7 @@ import LoginScreen from './src/screens/loginScreen';
 import InventarioScreen from './src/screens/solicitudScreen';
 import GestionScreen from './src/screens/perfilScreen';
 import InicioScreen from './src/screens/inicioScreen';
-import ConsultaExterna from './src/screens/ConsultaExterna';
+import PublicacionesAPI from './src/screens/PublicacionesAPI';
 import AutenticacionToken from './src/screens/AutenticacionToken';
 import ReporteScreen from './src/screens/reporteScreen';
 import MenuInferior from './src/components/menuInferior';
@@ -65,7 +65,7 @@ export default function App() {
   } else if (pantallaActual === 'reporte'){
     pantalla = <ReporteScreen reportes={reportes} setReportes={setReportes}/>
   } else if (pantallaActual === 'consultaExterna'){
-    pantalla = <ConsultaExterna volver={() => setPantallaActual('inicio')}/>
+    pantalla = <PublicacionesAPI volver={() => setPantallaActual('inicio')}/>
   } else if (pantallaActual === 'autenticacionToken'){
     pantalla = <AutenticacionToken volver={() => setPantallaActual('inicio')}/>
   } else if (pantallaActual === 'notificaciones'){

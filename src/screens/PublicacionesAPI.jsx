@@ -6,7 +6,7 @@ import { colores, vidrio } from '../theme';
 const endpoint = 'https://jsonplaceholder.typicode.com/posts?_limit=5';
 const estadoInicial = { cargando: true, error: '', posts: [] };
 
-export default function ConsultaExterna({ volver }) {
+export default function PublicacionesAPI({ volver }) {
     const [intento, setIntento] = useState(0);
     const [{ cargando, error, posts }, setConsulta] = useState(estadoInicial);
 
@@ -88,6 +88,9 @@ export default function ConsultaExterna({ volver }) {
                             <Text style={styles.texto}>{title}</Text>
                         </View>
                     ))}
+                    <Pressable style={styles.boton} onPress={reintentar} accessibilityRole="button">
+                        <Text style={styles.botonTexto}>Volver a consultar</Text>
+                    </Pressable>
                 </View>
             )}
         </ScrollView>
