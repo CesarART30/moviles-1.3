@@ -121,14 +121,14 @@ Usen solo datos de demostración en las capturas.
 
 ## Relación con Inventrex
 
-En Inventrex la misma pantalla vive en `src/screens/ConsultaExterna.jsx` y se abre desde **Inicio → Consulta externa** (`App.js`, pantalla `consultaExterna`). El archivo del taller es una versión reducida para practicar:
+En Inventrex la pantalla vive en `src/screens/PublicacionesAPI.jsx` y se abre desde **Inicio → Consulta externa** (`App.js`, pantalla `consultaExterna`). El archivo del taller es una versión reducida para practicar:
 
 | | Inventrex | Taller |
 |---|---|---|
 | Dirección | constante `endpoint` | constante `URL` (misma dirección) |
 | Cómo se abre | botón en Inicio, con login y menú | es la app completa |
 | Estado | un objeto `{ cargando, error, posts }` | tres estados separados |
-| Extras | límite de 10 s y validación de `id`/`title` | ninguno |
+| Extras | botón **Volver a consultar** después del éxito, límite de 10 s y validación de `id`/`title` | ninguno |
 | Estilos | componente `Titulo` y tema glassmorphism | estilos en el mismo archivo |
 
 Para verlo en Inventrex: `npm install`, después `npm run web`, iniciar sesión con la cuenta de demostración de `docs/README.md` y pulsar **Consulta externa**.
