@@ -5,6 +5,7 @@ import  * as Location from "expo-location"
 import { SolicitudesProvider } from '../context/SolicitudesContext';
 import FormularioSolicitud from '../components/FormularioSolicitud';
 import ListaSolicitudes from '../components/ListaSolicitudes';
+import StockProveedor from '../components/StockProveedor';
 import { guardarInventarioLocal, listarInventariosLocales } from '../data/inventarios';
 
 function estadoDiscrepancia(valor) {
@@ -15,6 +16,7 @@ function estadoDiscrepancia(valor) {
 
 export default function InventarioScreen() {
   const [inventarioSeleccionado, setInventarioSeleccionado] = useState(null);
+  const [verStock, setVerStock] = useState(false);
   const [inventariosLocales, setInventariosLocales] = useState([]);
   const [carga, setCarga] = useState('cargando');
   const [intentoCarga, setIntentoCarga] = useState(0);
@@ -48,6 +50,14 @@ export default function InventarioScreen() {
       productosContados: 512,
       categoria: 'Alimentos',
       fecha: 'Sep 30',
+      // Unidades por SKU que hay en la bodega según el último conteo (datos de ejemplo)
+      stock: {
+        'GRO-BRD-APP-016': 5,
+        'GRO-BRD-BEE-017': 40,
+        'GRO-BRD-FOO-018': 22,
+        'GRO-BRD-CHI-019': 12,
+        'GRO-BRD-COO-020': 30,
+      },
     },
     {
       id: 4,
@@ -75,6 +85,7 @@ export default function InventarioScreen() {
   function cerrarModal() {
     if (guardadoEnCurso.current) return;
     setInventarioSeleccionado(null);
+    setVerStock(false);
     setFormularioAbierto(false);
     setNombre('');
     setCategoria('');
@@ -147,7 +158,9 @@ export default function InventarioScreen() {
     }
 
   };
+  // El proveedor de contexto envuelve toda la pantalla: el detalle del inventario también guarda solicitudes
   return (
+    <SolicitudesProvider>
     <ScrollView style={styles.container} contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
       {/* Header */}
       <View style={styles.header}>
@@ -277,6 +290,17 @@ export default function InventarioScreen() {
                       ? 'Conteo pendiente'
                       : `Discrepancia: ${inventarioSeleccionado.discrepancias}% · ${estadoDiscrepancia(inventarioSeleccionado.discrepancias).texto}`}
                   </Text>
+                  {verStock ? (
+                    <StockProveedor inventario={inventarioSeleccionado} />
+                  ) : (
+                    <Pressable
+                      style={[styles.modalBoton, styles.guardarBoton]}
+                      onPress={() => setVerStock(true)}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.crearBtnText}>Consultar stock del proveedor</Text>
+                    </Pressable>
+                  )}
                   <Pressable style={styles.modalBoton} onPress={cerrarModal} accessibilityRole="button">
                     <Text style={styles.crearBtnText}>Cerrar detalles</Text>
                   </Pressable>
@@ -325,12 +349,11 @@ export default function InventarioScreen() {
         </Modal>
       )}
 
-      {/* Context API: el formulario y la lista comparten el mismo arreglo */}
-      <SolicitudesProvider>
-        <FormularioSolicitud />
-        <ListaSolicitudes />
-      </SolicitudesProvider>
+      {/* Context API: el formulario, la lista y el stock del proveedor comparten el mismo arreglo */}
+      <FormularioSolicitud />
+      <ListaSolicitudes />
     </ScrollView>
+    </SolicitudesProvider>
   );
 }
 
