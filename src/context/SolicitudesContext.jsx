@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { abrirBaseLocal } from '../data/baseLocal';
+import { validarSolicitud } from '../utils/validarSolicitud';
 
 // Un solo arreglo de solicitudes para toda la funcionalidad.
 // FormularioSolicitud y ListaSolicitudes lo leen desde aquí, sin pasarse props.
@@ -41,6 +42,10 @@ export function SolicitudesProvider({ children }) {
 
         if (!asuntoLimpio || !descripcionLimpia) {
             Alert.alert('Validación', 'Complete asunto y descripción.');
+            return false;
+        }
+        if (!validarSolicitud(descripcionLimpia)) {
+            Alert.alert('Validación', 'La descripción debe tener al menos cinco caracteres sin contar espacios.');
             return false;
         }
         if (!db) return false;
