@@ -42,3 +42,4 @@ yarn-error.*
 
 # Clave privada de Firebase (FCM V1): nunca a Git
 *firebase-adminsdk*.json
+config.bat
