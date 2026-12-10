@@ -1,218 +1,98 @@
-import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
-import { colores, vidrio, vidrioOscuro, textoAjustable } from '../theme';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { colores, textoAjustable } from '../theme';
+import { useApp, useAhora, useDatos } from '../context/AppContext';
+import { datosInicio } from '../data/repo.js';
+import { botonConteo, desde, hasta, hora12 } from '../logica/inventario.js';
+import { Avatar, Boton, Divisor, Eyebrow, FilaLista, Hoja, Pantalla, Tarjeta, tx } from '../components/ui';
 
-export default function InicioScreen({ abrirConsulta, abrirAutenticacion }) {
+export default function InicioScreen() {
+    const { usuario, salir, confirmar, ir } = useApp();
+    const datos = useDatos(datosInicio);
+    const ahora = useAhora(30000);
+    const [perfil, setPerfil] = useState(false);
+
+    // "A cargo hoy" y la ventana horaria salen del conteo de hoy del operador (RN-60)
+    const hoy = datos ? botonConteo(datos.conteos, usuario.id, ahora).conteo : null;
+    const contadores = [
+        [datos?.seguidos, 'Inventarios seguidos'],
+        [datos?.normales, 'Inventarios normales'],
+        [datos?.concretados, 'Inventarios concretados'],
+    ];
+
+    function pedirCerrarSesion() {
+        setPerfil(false);
+        confirmar('¿Cerrar sesión?', 'Tendrás que volver a ingresar tu correo y contraseña.', 'Cerrar sesión', salir);
+    }
+
     return (
-        <ScrollView style={styles.container} contentContainerStyle={styles.contenido} showsVerticalScrollIndicator={false}>
-            {/* Header con Botón de Perfil */}
-            <View style={styles.headerWrapper}>
-                <View style={styles.header}>
-                    <Text style={styles.titulo} {...textoAjustable}>Pantalla de Inicio</Text>
-                    <Text style={styles.subtitulo}>Bienvenido al sistema de solicitudes</Text>
-                </View>
-                <Pressable style={styles.botonPerfil}>
-                    <Text style={styles.iconoPerfil}>JP</Text>
-                </Pressable>
-            </View>
-
-            {/* Grid de Tarjetas */}
-            <View style={styles.grid}>
-                <View style={styles.tarjeta}>
-                    <Text style={styles.numero} {...textoAjustable}>2</Text>
-                    <Text style={styles.texto}>Inventarios seguidos</Text>
-                </View>
-                <View style={styles.tarjeta}>
-                    <Text style={styles.numero} {...textoAjustable}>3</Text>
-                    <Text style={styles.texto}>Inventarios normales</Text>
-                </View>
-                <View style={styles.tarjeta}>
-                    <Text style={styles.numero} {...textoAjustable}>4</Text>
-                    <Text style={styles.texto}>Inventarios concretados</Text>
-                </View>
-                <Pressable style={styles.tarjetaBoton} onPress={abrirConsulta} accessibilityRole="button">
-                    <View style={styles.iconoCirculo}>
-                        <Text style={styles.icono} accessible={false}>↗</Text>
+        <>
+            <Pantalla menu>
+                <View style={estilos.encabezado}>
+                    <View style={{ flex: 1 }}>
+                        <Text style={estilos.titulo} {...textoAjustable}>Pantalla de Inicio</Text>
+                        <Text style={estilos.subtitulo}>Bienvenido al sistema de solicitudes</Text>
                     </View>
-                    <Text style={styles.textoBoton}>Consulta externa</Text>
-                </Pressable>
-            </View>
-
-            {/* Autenticación por token */}
-            <Pressable style={styles.tarjetaAncha} onPress={abrirAutenticacion} accessibilityRole="button">
-                <View>
-                    <Text style={styles.textoBotonAncho}>Autenticación por token</Text>
-                    <Text style={styles.subTextoBotonAncho}>Login, token y recurso protegido</Text>
+                    <View style={{ marginLeft: 12 }}>
+                        <Avatar nombre={usuario.nombre} onPress={() => setPerfil(true)} />
+                    </View>
                 </View>
-                <Text style={styles.iconoAncho} accessible={false}>→</Text>
-            </Pressable>
 
-            {/* Sección de Asistencia */}
-            <Text style={styles.sectionTitle}>Información Hoy</Text>
-            <View style={styles.infoCard}>
-                <Text style={styles.asistentName}>Pacheco Chalen Jose David</Text>
-                <Text style={styles.asistentLabel}>a cargo hoy</Text>
-                <View style={styles.divisor} />
-                <Text style={styles.asistentName}>8:00 AM - 2:00 PM</Text>
-                <Text style={styles.asistentLabel}>Ventana Horaria</Text>
-            </View>
-        </ScrollView>
+                <View style={estilos.grilla}>
+                    {contadores.map(([numero, texto]) => (
+                        <Tarjeta key={texto} style={estilos.celda}>
+                            <Text style={estilos.numero} {...textoAjustable}>{numero ?? '—'}</Text>
+                            <Text style={estilos.textoCelda}>{texto}</Text>
+                        </Tarjeta>
+                    ))}
+                    {/* Sin acción: es la única tarjeta de la guía que todavía no hace nada */}
+                    <Tarjeta oscuro style={estilos.celda}>
+                        <View style={estilos.circulo}><Text style={{ fontSize: 22, fontWeight: '700', color: colores.blanco }}>+</Text></View>
+                        <Text style={[estilos.textoCelda, { color: colores.blanco, fontWeight: '600' }]}>Más información</Text>
+                    </Tarjeta>
+                </View>
+
+                <Eyebrow style={{ fontSize: 12, letterSpacing: 1.5 }}>Información hoy</Eyebrow>
+                <Tarjeta style={{ padding: 18, marginBottom: 28 }}>
+                    <Text style={tx.destacado}>{hoy ? hoy.responsable : '—'}</Text>
+                    <Text style={estilos.nota}>a cargo hoy</Text>
+                    <Divisor style={{ marginVertical: 14 }} />
+                    <Text style={tx.destacado}>{hoy ? `${hora12(desde(hoy))} - ${hora12(hasta(hoy))}` : '—'}</Text>
+                    <Text style={estilos.nota}>Ventana Horaria</Text>
+                </Tarjeta>
+
+                <Eyebrow>Prácticas de la materia</Eyebrow>
+                <View style={{ gap: 10 }}>
+                    <FilaLista titulo="Consulta externa" subtitulo="Publicaciones de una API pública" onPress={() => ir('consulta')} />
+                    <FilaLista titulo="Autenticación por token" subtitulo="Login, token y recurso protegido" onPress={() => ir('token')} />
+                    <FilaLista titulo="Solicitudes sin conexión" subtitulo="Se guardan en SQLite, sin internet" onPress={() => ir('solicitudes')} />
+                    <FilaLista titulo="Avisos" subtitulo="Notificaciones push" onPress={() => ir('avisos')} />
+                </View>
+            </Pantalla>
+
+            <Hoja visible={perfil} onClose={() => setPerfil(false)}>
+                <View style={{ alignItems: 'center', gap: 4 }}>
+                    <Avatar nombre={usuario.nombre} tamano={56} />
+                    <Text style={[tx.destacado, { marginTop: 8 }]}>{usuario.nombre}</Text>
+                    <Text style={estilos.dato}>{usuario.rol} · {usuario.bodega}</Text>
+                    <Text style={estilos.dato}>{usuario.correo}</Text>
+                </View>
+                <Divisor style={{ marginVertical: 16 }} />
+                <Boton variante="textoRojo" texto="Cerrar sesión" onPress={pedirCerrarSesion} />
+            </Hoja>
+        </>
     );
 }
 
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-    contenido: {
-        paddingHorizontal: 20,
-        paddingTop: 56,
-        paddingBottom: 120,
-    },
-
-    /* Header */
-    headerWrapper: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 24,
-    },
-    header: {
-        flex: 1,
-    },
-    titulo: {
-        fontSize: 30,
-        fontWeight: '800',
-        letterSpacing: -0.5,
-        color: colores.negro,
-    },
-    subtitulo: {
-        fontSize: 14,
-        color: colores.gris,
-        marginTop: 4,
-    },
-    botonPerfil: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        backgroundColor: colores.negro,
-        borderWidth: 2,
-        borderColor: 'rgba(255, 255, 255, 0.9)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginLeft: 12,
-    },
-    iconoPerfil: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: colores.blanco,
-    },
-
-    /* Grid */
-    grid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        rowGap: 12,
-        marginBottom: 28,
-    },
-    tarjeta: {
-        ...vidrio,
-        width: '48%',
-        minHeight: 120,
-        padding: 18,
-        justifyContent: 'space-between',
-    },
-    tarjetaBoton: {
-        ...vidrioOscuro,
-        width: '48%',
-        minHeight: 120,
-        padding: 18,
-        justifyContent: 'space-between',
-    },
-    numero: {
-        fontSize: 36,
-        fontWeight: '800',
-        letterSpacing: -1,
-        color: colores.negro,
-    },
-    texto: {
-        fontSize: 13,
-        color: colores.grisOscuro,
-        lineHeight: 18,
-        fontWeight: '500',
-    },
-    iconoCirculo: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: colores.rojo,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    icono: {
-        fontSize: 22,
-        lineHeight: 24,
-        fontWeight: '700',
-        color: colores.blanco,
-    },
-    textoBoton: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: colores.blanco,
-    },
-
-    /* Autenticación por token */
-    tarjetaAncha: {
-        ...vidrioOscuro,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: 18,
-        marginBottom: 28,
-    },
-    textoBotonAncho: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: colores.blanco,
-    },
-    subTextoBotonAncho: {
-        fontSize: 12,
-        color: 'rgba(255, 255, 255, 0.65)',
-        marginTop: 2,
-    },
-    iconoAncho: {
-        fontSize: 20,
-        fontWeight: '700',
-        color: colores.rojo,
-    },
-
-    /* Información Hoy */
-    sectionTitle: {
-        fontSize: 12,
-        fontWeight: '700',
-        letterSpacing: 1.5,
-        textTransform: 'uppercase',
-        color: colores.gris,
-        marginBottom: 12,
-    },
-    infoCard: {
-        ...vidrio,
-        padding: 18,
-    },
-    divisor: {
-        height: 1,
-        backgroundColor: 'rgba(10, 10, 10, 0.06)',
-        marginVertical: 14,
-    },
-    asistentName: {
-        fontSize: 17,
-        fontWeight: '700',
-        color: colores.negro,
-        marginBottom: 2,
-    },
-    asistentLabel: {
-        fontSize: 12,
-        fontWeight: '500',
-        color: colores.gris,
-    },
+const estilos = StyleSheet.create({
+    encabezado: { flexDirection: 'row', alignItems: 'center', marginBottom: 24 },
+    titulo: { fontSize: 30, fontWeight: '800', letterSpacing: -0.5, color: colores.negro },
+    subtitulo: { fontSize: 14, color: colores.gris, marginTop: 4 },
+    grilla: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 28 },
+    celda: { flexGrow: 1, flexBasis: '45%', minHeight: 120, padding: 18, justifyContent: 'space-between' },
+    numero: { fontSize: 36, fontWeight: '800', letterSpacing: -1, color: colores.negro },
+    textoCelda: { fontSize: 13, fontWeight: '500', color: colores.grisOscuro },
+    circulo: { width: 36, height: 36, borderRadius: 18, backgroundColor: colores.rojo, alignItems: 'center', justifyContent: 'center' },
+    nota: { fontSize: 12, fontWeight: '500', color: colores.gris, marginTop: 2 },
+    dato: { fontSize: 13, color: colores.gris },
 });

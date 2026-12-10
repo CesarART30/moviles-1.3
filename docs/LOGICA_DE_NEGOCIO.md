@@ -1,264 +1,242 @@
 # Inventrex — Guía de lógica de negocio
 
-Esta guía explica **qué reglas sigue Inventrex, por qué existen y cómo funcionan en el código**. Sirve para entender el sistema antes de modificarlo, para presentarlo y para verificar que una pantalla nueva respete las reglas existentes.
+Esta guía explica **qué reglas sigue Inventrex, por qué existen y cómo funcionan en el código**. Sirve para entender el sistema antes de tocarlo, para presentarlo y para revisar que una pantalla nueva respete las reglas.
 
 **Cómo leerla**
 
-- Cada regla tiene un identificador (`RN-01`, `RN-02`, …) que se usa en toda la documentación.
-- Cada regla y cada proceso indica su estado:
-  - **Implementada**: funciona hoy en el código.
-  - **Parcial**: existe en el código, pero incompleta o sin efecto sobre el resto del sistema.
-  - **Planificada**: diseñada en [`GUIA_DISENO_FIGMA.md`](./GUIA_DISENO_FIGMA.md), pero todavía sin programar.
-- La guía describe el código de la carpeta `MOBILES NATIVASS\primera-app-movil` al 25 de octubre de 2026.
+- Cada regla tiene un identificador (`RN-01`, `RN-02`, …) que se cita en el código, en las pruebas y en toda la documentación.
+- Cada regla indica su estado:
+  - **Implementada**: funciona hoy y tiene prueba o se comprobó en pantalla.
+  - **Parcial**: existe, pero no influye en el resto del sistema.
+  - **Límite conocido**: se decidió dejarla así en el prototipo (sección 11.2).
+- Describe el código de este repositorio al 10 de diciembre de 2026.
 
 ---
 
-## 1. Propósito del negocio
+## 1. Para qué sirve
 
-Inventrex apoya el **control de inventario físico en bodegas**. En un conteo hay que comparar lo que existe físicamente con lo que dice el sistema, registrar las diferencias, documentar los productos dañados y cerrar todo dentro de un horario. La app resuelve tres necesidades:
+Inventrex apoya el **control de inventario físico en bodegas**. En un conteo hay que comparar lo que existe con lo que dice el sistema, registrar las diferencias, documentar los productos dañados y cerrar todo dentro de un horario.
 
 | Necesidad | Cómo la atiende | Estado |
 |---|---|---|
-| Saber qué bodegas tienen diferencias y cuánto tiempo queda | Inventarios: discrepancia por bodega con semáforo y cronómetro | Implementada (con datos de ejemplo) |
-| Documentar productos defectuosos con evidencia | Reportar defecto: formulario con foto obligatoria, ubicación GPS y lista de reportes | Implementada |
-| Supervisar las revisiones de cada bodega | Gestión: estado, jefe de bodega y observaciones | Implementada (con datos de ejemplo) |
-| Contar productos y calcular faltantes y sobrantes | Conteo | Planificada |
-| Ubicar productos dentro de la bodega | Escáner de códigos y Mapa de bodega | Planificada |
-| Controlar el proceso desde la administración | Rol administrador: programar, revisar, aprobar y administrar | Planificada |
+| Saber qué bodegas tienen diferencias y cuánto tiempo queda | Inventarios y Panel: discrepancia por bodega con semáforo y cronómetro | Implementada |
+| Contar productos y calcular faltantes y sobrantes | Conteo del operador, con conteo ciego y reconteo | Implementada |
+| Ubicar productos dentro de la bodega | Escáner de códigos y Mapa de bodega | Implementada |
+| Documentar productos defectuosos con evidencia | Reportar defecto: foto obligatoria, unidades, ubicación GPS | Implementada |
+| Supervisar las revisiones de cada bodega | Gestión (operador) y Revisión (administrador) | Implementada |
+| Controlar el proceso desde la administración | Rol administrador: programar, revisar, aprobar y administrar catálogo, usuarios y bodegas | Implementada |
 
-El indicador central del negocio es la **discrepancia**: el porcentaje de diferencia entre lo contado y lo registrado. Todas las alertas visuales de la app se basan en ella (sección 6).
+El indicador central es la **discrepancia**: el porcentaje de diferencia entre lo contado y lo registrado. Todas las alertas visuales se basan en ella (sección 6).
 
 ---
 
 ## 2. Actores y permisos
 
-| Actor | Descripción | Estado |
+| Actor | Descripción |
+|---|---|
+| **Operador** | Personal de bodega: cuenta, escanea, reporta defectos y consulta revisiones. Pertenece a una bodega |
+| **Administrador** | Programa conteos, aprueba ajustes y reportes, y administra productos, usuarios y bodegas. No pertenece a una bodega |
+| **Jefe de bodega** | No es un rol: es el operador que el administrador marca como jefe de una bodega. Aparece en Gestión |
+
+| Acción | Operador | Administrador |
 |---|---|---|
-| **Operador** | Personal de bodega que cuenta, reporta defectos y consulta revisiones. Hoy es el único usuario que existe en la app | Implementado |
-| **Administrador** | Responsable del inventario: programa conteos, aprueba ajustes y reportes, y administra el catálogo, los usuarios y las bodegas | Planificado |
-| **Jefe de bodega** | No es un usuario de la app: es un dato de cada bodega que aparece en Gestión | Implementado como dato |
-
-**Matriz de permisos**
-
-| Acción | Operador | Administrador | Estado |
-|---|---|---|---|
-| Iniciar sesión | Sí | Sí | Implementada (solo la cuenta de operador) |
-| Ver Inicio, Inventarios y Gestión | Sí | — | Implementada |
-| Crear reportes de defecto | Sí | No | Implementada |
-| Contar productos y finalizar un conteo | Sí | No | Planificada |
-| Escanear y asignar ubicaciones | Sí | No | Planificada |
-| Ver el mapa de bodega | Sí | Sí | Planificada |
-| Programar conteos | No | Sí | Planificada |
-| Aprobar ajustes de stock o pedir reconteo | No | Sí | Planificada |
-| Aprobar o rechazar reportes | No | Sí | Planificada |
-| Administrar productos, usuarios y bodegas | No | Sí | Planificada |
+| Iniciar y cerrar sesión | Sí | Sí |
+| Ver Inicio, Inventarios y Gestión | Sí | — |
+| Ver el mapa de bodega | Sí | Sí (desde el Panel y *Más*) |
+| Contar productos y finalizar su conteo | Sí (solo el suyo) | No |
+| Escanear y asignar ubicaciones | Sí (productos de su bodega) | No |
+| Crear reportes de defecto | Sí | No |
+| Programar, editar y cancelar conteos | No | Sí |
+| Aprobar un ajuste o pedir reconteo | No | Sí |
+| Aprobar o rechazar reportes | No | Sí |
+| Administrar productos, usuarios y bodegas | No | Sí |
 
 ---
 
-## 3. Modelo de dominio
+## 3. Datos
 
-### 3.1 Entidades
+### 3.1 Entidades y tablas
 
-| Entidad | Atributos | Dónde vive hoy | Estado |
-|---|---|---|---|
-| **Usuario** | correo, contraseña (rol, bodega y activo están planificados) | Constantes en `loginScreen.jsx` | Parcial: una sola cuenta fija |
-| **Bodega** | nombre, categoría, fecha del último conteo, discrepancia, productos contados | Arreglo `inventarios` en `solicitudScreen.jsx` | Parcial: mezcla bodega y resumen del conteo |
-| **Producto** | id, código (`PRD-0NN`), nombre, bodega | Arreglo `productos` en `reporteScreen.jsx` | Parcial: 4 productos, sin stock ni ubicación |
-| **Reporte de defecto** | id, código (`REP-00N`), producto, tipo, descripción, imagen, fecha, estado | Estado `reportes` en `App.js` | Implementada |
-| **Revisión de bodega** | nombre, bodega, estado, observaciones, fecha, jefe de bodega | Arreglo `inventariosGestionados` en `perfilScreen.jsx` | Implementada (datos fijos) |
-| **Ubicación GPS** | latitud, longitud, precisión | Estado local `ubicacion` en `reporteScreen.jsx` | Parcial: se muestra pero no se guarda |
-| **Conteo** y **línea de conteo** | bodega, responsable, ventana, estado; producto, sistema, contado, observación | — | Planificada |
-| **Ubicación interna** | pasillo, estante, nivel (`P2-E03-N1`) | — | Planificada |
+Todo vive en SQLite (`solicitudes.db`) y se define en `src/data/esquema.js`.
 
-### 3.2 Relaciones (modelo objetivo)
+| Entidad | Tabla | Qué guarda |
+|---|---|---|
+| **Usuario** | `usuarios` | nombre, correo, contraseña, rol, bodega, activo |
+| **Bodega** | `bodegas` | nombre, categoría, jefe, pasillos, estantes y niveles |
+| **Producto** | `productos` | código `PRD-0NN`, código de barras EAN-13, nombre, categoría, bodega, ubicación, stock, mínimo, activo |
+| **Ubicación interna** | — | No tiene tabla: la bodega dice cuántos pasillos, estantes y niveles tiene y el producto guarda su código (`P2-E03-N1`) |
+| **Asignación** | `asignaciones` | Historial de cambios de ubicación: de dónde, a dónde, quién y cuándo |
+| **Conteo** | `conteos` | bodega, responsable, ventana (inicio y fin), alcance, ciego, estado, cómo se cerró, reconteo, aprobación |
+| **Línea de conteo** | `lineas` | producto, cantidad del sistema, contada, valor previo, observación, si quedó en 0 automáticamente |
+| **Reporte de defecto** | `reportes` | producto, tipo, unidades, descripción, foto, latitud y longitud, conteo de origen, estado, motivo, quién decidió |
+| **Actividad** | `actividad` | Texto y hora de cada evento; alimenta la actividad reciente del Panel |
+
+La tabla `solicitudes` es de otra práctica de la materia: comparte la conexión, pero el botón de restablecer datos no la toca.
+
+### 3.2 Relaciones
 
 ```
-Bodega 1 ──── N Ubicación interna (P-E-N)
-Bodega 1 ──── N Producto ──── 0..1 Ubicación interna
+Bodega 1 ──── N Producto ──── 0..1 Ubicación interna (P-E-N)
 Bodega 1 ──── N Conteo ──── N Línea de conteo ──── 1 Producto
-Usuario (operador) 1 ──── N Conteo (responsable)
-Producto 1 ──── N Reporte de defecto ──── 0..1 Ubicación GPS
-Usuario 1 ──── N Reporte de defecto (quién reportó / quién decidió)
+Operador 1 ──── N Conteo (responsable)
+Producto 1 ──── N Reporte de defecto ──── 0..1 Conteo (de dónde se reportó)
+Usuario 1 ──── N Reporte (quién reportó / quién decidió)
+Producto 1 ──── N Asignación (historial de ubicaciones)
 ```
-
-> **Brecha actual:** las entidades no están conectadas entre sí. Los productos de *Reportar defecto* no son los de *Inventarios* y los reportes no aparecen en *Gestión*. Cada pantalla tiene su propia copia de datos de ejemplo (sección 9).
 
 ---
 
-## 4. Cómo funciona la lógica en el código
+## 4. Cómo funciona en el código
 
-### 4.1 Arquitectura del estado
+### 4.1 Capas
 
 ```
-index.js ──▶ App.js (componente raíz)
-              ├─ usuarioAutenticado  ← decide si se muestra Login o la app
-              ├─ pantallaActual      ← decide qué pantalla se dibuja
-              └─ reportes            ← lista compartida de reportes de defecto
-                   │
-                   ├─▶ LoginScreen       recibe onLogin()
-                   ├─▶ InicioScreen      sin estado
-                   ├─▶ InventarioScreen  estado local: inventarios, ubicacion
-                   ├─▶ ReporteScreen     recibe reportes + setReportes; estado local del formulario
-                   ├─▶ GestionScreen     estado local: inventariosGestionados
-                   └─▶ MenuInferior      recibe pantallaActual + cambiarPantalla()
+index.js ──▶ App.js ──▶ AppProvider (context/AppContext.jsx)
+                          ├─ db          conexión SQLite
+                          ├─ usuario     sesión (null = pantalla de Login)
+                          ├─ pila        pantallas apiladas; se ve la de arriba
+                          ├─ version     sube con cada cambio: las pantallas vuelven a consultar
+                          └─ alertas, avisos y sincronizar()
+
+pantallas ──▶ data/repo.js (consultas y comandos SQL) ──▶ logica/inventario.js (reglas puras)
+                              └─ data/esquema.js · seed.js · baseLocal.js
 ```
 
-En el código hay tres patrones:
+Cómo se reparten el trabajo:
 
-1. **Renderizado condicional como navegación.** `App.js` decide la pantalla con un `if / else if` según `pantallaActual`. Solo existe una pantalla a la vez.
-2. **Levantar el estado.** Un hijo no cambia la navegación ni los datos compartidos por su cuenta: llama a una función que recibe por props (`onLogin`, `cambiarPantalla`, `setReportes`), y el padre actualiza su estado.
-3. **Estado local para lo efímero.** Lo que solo importa mientras la pantalla está abierta (el formulario a medio llenar, la ubicación consultada, la lectura del acelerómetro) vive dentro de la pantalla.
-
-**Consecuencia:** al cambiar de pestaña, la pantalla anterior se desmonta y pierde su estado local. Por eso `reportes` vive en `App.js` y el formulario no (RN-16).
+1. **Las reglas puras** (cálculos, validaciones de horario, formato de ubicaciones) están en `logica/inventario.js`, sin base de datos ni pantallas, para probarlas con `node --test`.
+2. **Los comandos** (todo lo que escribe) están en `data/repo.js`. Cada uno devuelve `{ ok: true }` o `{ ok: false, titulo, mensaje }` con el texto exacto de la alerta. La pantalla solo lo muestra (`hacer`), así cada regla vive en un solo lugar.
+3. **Las escrituras van en cola**, una a la vez, y las que tocan varias tablas van en una transacción: o se guarda todo o nada.
+4. **Las pantallas leen con `useDatos(consulta)`** y se actualizan solas cuando `version` cambia.
+5. **El tiempo** lo llevan `useAhora` y `useRestante`. `sincronizar` cierra los conteos vencidos al abrir la app, cada 15 segundos y cuando un cronómetro llega a cero (RN-64).
+6. **La navegación es propia** (`ir`, `volver`, `pestana`): una pila de pantallas. El menú inferior solo aparece en las pestañas y va dentro de la pantalla de arriba, para que las hojas queden por encima.
 
 ### 4.2 Dónde agregar una regla nueva
 
 | Si la regla… | Va en… |
 |---|---|
-| Afecta datos que usan varias pantallas | El estado de `App.js` (o un `Context`), pasado por props |
-| Solo afecta a una pantalla | Una función dentro de esa pantalla, como `enviarReporte` |
-| Es un cálculo reutilizable (discrepancia, códigos) | Una función pura en un archivo propio (por ejemplo `src/logica/inventario.js`), con una prueba |
-| Es un color o un estilo por estado | `src/theme.js` y la función de estilo de la pantalla |
+| Es un cálculo o una validación sin base de datos | `logica/inventario.js` + una prueba en `inventario.test.js` |
+| Lee o escribe datos | Una función de `data/repo.js` que devuelva `falla(título, mensaje)` + una prueba en `repo.test.js` |
+| Cambia las tablas | `data/esquema.js` (subir `VERSION` borra y vuelve a sembrar los datos del negocio) |
+| Es una pantalla nueva | `PANTALLAS` en `App.js` y, si va en el menú, `PESTANAS` en `AppContext.jsx` |
+| Es un color o un estilo | `src/theme.js` y `components/ui.jsx` |
 
 ---
 
 ## 5. Procesos
 
-### 5.1 Autenticación — **Implementada**
+### 5.1 Sesión
 
-**Archivo:** `src/screens/loginScreen.jsx`, función `iniciarSesion`.
+**Archivos:** `loginScreen.jsx` y `iniciarSesion` en `repo.js`.
 
-1. El usuario escribe correo y contraseña.
-2. Si algún campo está vacío o solo tiene espacios, aparece la alerta *Datos incompletos* (RN-01).
-3. Si coinciden con la cuenta de prueba, se llama a `onLogin()` y `App.js` pone `usuarioAutenticado = true` (RN-02).
-4. Si no coinciden, aparece la alerta *Credenciales incorrectas*.
+1. Si falta el correo o la contraseña (los espacios no cuentan): *Datos incompletos* (RN-01).
+2. Si no coinciden con un usuario: *Credenciales incorrectas* (RN-02).
+3. Si el usuario está desactivado: *Usuario inactivo* (RN-04).
+4. Si todo está bien, el rol decide la pantalla: operador → Inicio, administrador → Panel (RN-03, RN-06).
 
-No hay cierre de sesión: `usuarioAutenticado` vuelve a `false` solo al recargar la app. El cierre de sesión y el rol por cuenta están planificados (RN-03 a RN-05).
+El operador cierra sesión desde el avatar de Inicio; el administrador, desde *Más*. En los dos casos hay una confirmación y se limpia la pila de pantallas (RN-05).
 
-### 5.2 Navegación — **Implementada**
+### 5.2 Navegación
 
-**Archivos:** `App.js` y `src/components/menuInferior.jsx`.
+- Operador: Inicio · Inventario · Reportes · Gestión. Administrador: Panel · Conteos · Aprobar · Más (RN-07).
+- Las demás pantallas se abren encima con un botón ← y sin menú. El botón *atrás* de Android vuelve a la pantalla anterior y, desde una pestaña, a la de inicio.
 
-- Después del login, la pantalla inicial es Inicio (RN-06).
-- El menú tiene 4 opciones con rutas fijas: `inicio`, `inventario`, `reporte` y `gestion`. Cada opción llama a `cambiarPantalla(ruta)` y la activa se marca con un punto rojo (RN-07).
-- No hay historial: el botón *atrás* de Android cierra la app.
+### 5.3 Inicio (operador)
 
-### 5.3 Monitoreo de inventarios — **Implementada con datos de ejemplo**
+- Tres contadores sobre **todas las bodegas** (RN-60): *Inventarios seguidos* (En curso + Por revisar), *normales* (Programados) y *concretados* (Revisados).
+- *A cargo hoy* y *Ventana Horaria* salen del conteo de hoy del operador. Sin conteo hoy aparece «—».
+- *Más información* todavía no tiene acción (la guía no la define).
+- «Prácticas de la materia» abre las pantallas de las otras prácticas.
 
-**Archivo:** `src/screens/solicitudScreen.jsx` (componente `InventarioScreen`).
+### 5.4 Inventarios (operador)
 
-- **Semáforo de discrepancia.** Cada bodega muestra su porcentaje de discrepancia con una barra cuyo color sale de `getDiscrepancyColor` (RN-08).
-- **Cronómetro.** Muestra el tiempo disponible sobre una jornada de 8 horas (RN-09). Hoy los valores son fijos (2h 15m) y el tiempo no corre.
-- **Botones sin acción:** *+ Crear Inventario* y *Ver detalles →*.
-- **Ubicación sin conectar.** La pantalla define `obtenerUbicacion`, pero ningún botón la usa y tiene errores (sección 10).
+- **Tiempo disponible:** lo que falta para la hora de fin del conteo activo, con una barra sobre la duración de esa ventana (RN-09).
+- **Botón principal** (RN-49): *Continuar conteo* si tiene uno en curso con tiempo; *Iniciar conteo de hoy* si ya llegó la hora; *Tu conteo de hoy empieza a las …* si todavía falta (deshabilitado); *No tienes conteos programados hoy*.
+- *Escanear código* abre el Escáner para asignar ubicaciones.
+- Una tarjeta por bodega con su conteo más reciente que ya empezó: discrepancia con semáforo (RN-08), productos contados y categoría. Si el conteo es ciego y sigue en curso, muestra «—» y *conteo ciego* (RN-52).
 
-### 5.4 Reporte de defecto — **Implementada**
-
-**Archivos:** `src/screens/reporteScreen.jsx` (formulario y lista) y `App.js` (dueño de la lista).
+### 5.5 Conteo (operador)
 
 ```
-Elegir producto ─▶ Elegir tipo ─▶ Escribir descripción ─▶ Adjuntar foto ─▶ (Opcional: ubicación GPS)
-        └──────────────────────── Enviar reporte ──────────────────────────────┘
-                                         │
-             ┌─────────── ¿producto, tipo y descripción? ── no ──▶ "Campos incompletos."
-             │ sí
-             ├─────────── ¿hay foto? ─────────────────────── no ──▶ "Falta la evidencia."
-             │ sí
-             ▼
-  Crear reporte REP-00N · estado "En revisión" · fecha de hoy
-  ─▶ agregarlo al inicio de la lista (App.js) ─▶ limpiar formulario ─▶ "Reporte enviado."
+Iniciar ─▶ elegir producto (lista, búsqueda o escáner) ─▶ cantidad contada ─▶ Guardar ─▶ siguiente
+                                                                  │
+                                       ¿diferencia de 20 % o más? ── sí ──▶ observación obligatoria
+                                                                  │
+   Finalizar ─▶ ¿quedan sin contar? ── sí ──▶ aviso: se registran con 0 ─▶ Por revisar
+```
+
+- Al iniciar, el stock «en sistema» se toma en ese momento (RN-47).
+- Solo el responsable cuenta y solo mientras hay tiempo (RN-51). Los demás ven el conteo en lectura.
+- Recontar un producto reemplaza el valor anterior (RN-24).
+- En un conteo **ciego** no se ve el stock, ni la diferencia, ni se pide observación (RN-52).
+- Un producto de otra bodega o fuera del conteo no se puede contar: *Producto fuera del conteo*.
+- *Reportar defecto* abre el formulario con el producto y el conteo ya elegidos (RN-57).
+- La tarjeta oscura resume discrepancia, faltantes, sobrantes y productos contados.
+- *Consultar stock del proveedor* muestra el stock que publica el proveedor (API de demostración) junto al de la bodega y permite guardar una solicitud de reposición de lo que está bajo el mínimo. No cambia el stock del sistema.
+- Si se agota el tiempo, el conteo se cierra solo y el operador ve *Tiempo agotado* (RN-26).
+- En un **reconteo** solo aparecen los productos marcados por el administrador, con el motivo arriba; los demás conservan lo contado (RN-55).
+
+### 5.6 Escáner y ubicaciones
+
+**Archivo:** `escanerScreen.jsx`. Tiene dos modos: *asignar* (desde Inventarios) y *buscar* (desde el Conteo).
+
+1. Se lee el EAN-13 con la cámara o con *Ingresar código*. Si no hay permiso o el módulo de cámara no está instalado, queda la entrada manual.
+2. Se valida el producto (RN-28): *Código no registrado*, *Producto de otra bodega* o *Producto inactivo*.
+3. En modo asignar se abre una hoja con el producto, su ubicación actual y las opciones de pasillo, estante y nivel de **esa bodega** (RN-29), o se escanea la etiqueta del estante.
+4. *Asignar ubicación* guarda el cambio, lo anota en el historial y en la actividad (RN-30). Si no cambia nada: *Sin cambios*.
+5. Al pie quedan las últimas 3 asignaciones del operador.
+
+### 5.7 Mapa de bodega
+
+- Un plano de pasillos y estantes. Cada estante toma el **peor estado de sus productos**: crítica > media > sin contar > sin novedad > vacío (RN-31). Un producto con un reporte *En revisión* cuenta como crítico.
+- Al tocar un estante se ven sus productos, el nivel y el último conteo.
+- El operador no ve lo contado en un conteo ciego que sigue en curso (RN-52).
+- El operador lo abre desde Gestión («Ver todas las bodegas», «Ver ubicación en mapa →»). El administrador, desde el Panel (bodegas que requieren atención) y desde *Más → Mapa de bodegas*.
+
+### 5.8 Reportar defecto (operador)
+
+```
+Producto ─▶ Tipo ─▶ Unidades ─▶ Descripción ─▶ Foto ─▶ (opcional: ubicación GPS) ─▶ Enviar
+                                                                                       │
+   ¿completo? ─ no ─▶ "Campos incompletos."   ¿foto? ─ no ─▶ "Falta la evidencia."     │
+   ¿unidades entre 1 y el stock? ─ no ─▶ "Unidades de más" / "Sin stock"                │
+                                                                                       ▼
+                                       REP-00N · En revisión · queda en SQLite · "Reporte enviado."
 ```
 
 | Paso | Regla |
 |---|---|
-| Producto | Uno solo, de la lista de 4 (RN-10) |
-| Tipo de defecto | Uno solo: Dañado, Vencido, Incompleto u Otro (RN-10) |
-| Descripción | Obligatoria; si solo tiene espacios se considera vacía (RN-10) |
-| Foto | Obligatoria; con cámara o galería, permiso previo, recorte 4:3 y calidad 0.8 (RN-11, RN-12) |
-| Código | `REP-` + (cantidad de reportes + 1) con tres dígitos (RN-13) |
-| Estado inicial | *En revisión* (RN-14) |
-| Orden de la lista | El más reciente primero (RN-15) |
-| Persistencia | Se conserva al cambiar de pestaña, pero no al cerrar la app (RN-16) |
+| Producto, tipo (Dañado, Vencido, Incompleto, Otro) y descripción | Obligatorios; los espacios no cuentan (RN-10) |
+| Foto | Obligatoria; cámara o galería con permiso previo, recorte 4:3 y calidad 0,8 (RN-11, RN-12) |
+| Unidades afectadas | Mínimo 1 y máximo el stock del sistema (RN-38). En conteo ciego no se conoce el stock: el tope se valida al aprobar (RN-52) |
+| Ubicación GPS | Opcional. Si se consultó, el reporte guarda latitud y longitud (RN-17, RN-59) |
+| Detector de movimiento | Solo informativo (RN-18) |
+| Origen | Si viene de un conteo, queda ligado a él (RN-57) |
+| Lista | El operador ve solo sus reportes, del más reciente al más antiguo, con su estado y el motivo si fue rechazado (RN-14, RN-15, RN-58) |
 
-**Ubicación GPS** (**Parcial**, función `obtenerUbicacion`, RN-17):
+### 5.9 Gestión (operador)
 
-1. Pide permiso de ubicación en primer plano. Si se niega, aparece la alerta *Permiso requerido*.
-2. Obtiene la posición con precisión `Balanced`.
-3. Muestra latitud y longitud con 6 decimales y la precisión aproximada en metros (o "Desconocida").
-4. Mientras consulta, el botón se desactiva y dice "Obteniendo ubicación...".
+- Una revisión por bodega: su conteo más reciente que ya empezó (RN-61).
+- Badge **Revisado** solo si el conteo está *Revisado*; cualquier otro estado se ve como **Pendiente** (RN-19).
+- Jefe de bodega («Sin asignar» si no hay) y observaciones calculadas con el conteo.
 
-> **Brecha:** la ubicación **no se guarda en el reporte** (el objeto `nuevoReporte` no la incluye) y tampoco se limpia al enviar. Hoy es solo informativa.
+### 5.10 Administrador
 
-**Detector de movimiento** (**Parcial**, `useEffect` con `Accelerometer`, RN-18):
-
-1. Lee el acelerómetro cada 500 ms (no funciona en web).
-2. Calcula la magnitud de la aceleración y la compara con la lectura anterior (fórmula en la sección 6.3).
-3. Si la diferencia supera 0,35 g, muestra "Movimiento detectado"; si no, "Sin movimiento brusco". También muestra los valores X, Y y Z.
-
-> **Brecha:** el resultado no influye en el reporte ni en ninguna regla; solo se muestra. **Propuesta:** usarlo para avisar *"Mantén el teléfono quieto"* antes de tomar la foto, para que la evidencia no salga movida, o guardar en el reporte que hubo movimiento brusco.
-
-### 5.5 Supervisión de revisiones (Gestión) — **Implementada con datos de ejemplo**
-
-**Archivo:** `src/screens/perfilScreen.jsx` (componente `GestionScreen`).
-
-- Lista las revisiones de cada bodega con jefe de bodega, observaciones y estado.
-- `getEstadoEstilo` decide el badge: **Revisado** en negro y **cualquier otro estado** con el estilo de *Pendiente* en rojo (RN-19).
-- *Ver todas las bodegas* y *Ver ubicación en mapa →* todavía no tienen acción.
-
-### 5.6 Procesos planificados
-
-El detalle de pantallas, textos y alertas de estos procesos está en [`GUIA_DISENO_FIGMA.md`](./GUIA_DISENO_FIGMA.md). Aquí solo se resume su lógica.
-
-| Proceso | Lógica resumida | Reglas | Guía |
-|---|---|---|---|
-| **Conteo de productos** | El operador registra la cantidad contada; la diferencia contra el sistema se calcula en vivo. Al finalizar, los productos sin contar pasan a faltantes. El conteo queda *Por revisar* | RN-20 a RN-27 | 7.1 |
-| **Asignación de ubicaciones** | Se escanea el producto (EAN-13) y luego la etiqueta del estante, o se elige pasillo, estante y nivel. Se valida que el producto exista, sea de la bodega y esté activo | RN-28 a RN-30 | 7.2 |
-| **Mapa de bodega** | Plano por estante; cada estante toma el color del peor estado de sus productos | RN-31 | 7.3 |
-| **Programación de conteos** | El administrador define bodega, responsable, fecha, ventana horaria, alcance y conteo ciego, con validación de choques de horario | RN-32 a RN-35 | 8.3 |
-| **Revisión y ajuste** | El administrador aprueba el ajuste (el stock pasa a ser lo contado, con auditoría) o pide reconteo con motivo | RN-36, RN-37 | 8.4 |
-| **Aprobación de reportes** | Aprobar da de baja las unidades afectadas; rechazar exige un motivo | RN-38 a RN-40 | 8.5 |
-| **Administración** | Catálogo con EAN-13 único; usuarios con correo institucional; bodegas con su distribución de ubicaciones | RN-41 a RN-45 | 8.7 a 8.9 |
+| Pantalla | Qué hace | Reglas |
+|---|---|---|
+| **Panel** | Conteos en curso, por revisar y reportes por aprobar; discrepancia promedio; bodegas que requieren atención (10 % o más, abren su mapa); actividad reciente | RN-62 |
+| **Conteos** | Lista con filtro por estado; abre la Revisión o el formulario de programar | RN-48 |
+| **Programar conteo** | Bodega, responsable (operador activo de esa bodega), fecha, horario, alcance (toda la bodega, categoría o productos) y conteo ciego. Muestra «Se contarán N productos en N estantes · N h». Se puede editar o cancelar mientras siga *Programado* | RN-32 a RN-35, RN-46 a RN-48 |
+| **Revisión** | Productos con sistema, contado y diferencia; observaciones; reportes de ese conteo. *Aprobar ajuste* o *Solicitar reconteo* (productos + motivo) | RN-36, RN-37, RN-53 a RN-55 |
+| **Aprobar** | Reportes por filtro (Por aprobar, Aprobados, Rechazados) y detalle con foto y ubicación. Aprobar da de baja las unidades; rechazar pide motivo | RN-39, RN-40, RN-56 |
+| **Más** | Entradas a Productos, Usuarios, Bodegas y Mapa de bodegas con sus totales, cierre de sesión y *Restablecer datos de ejemplo* | RN-05 |
+| **Productos** | Catálogo con búsqueda y filtro por bodega; alta, edición, activar y desactivar | RN-41 a RN-43, RN-63 |
+| **Usuarios** | Alta con contraseña temporal, edición, activar y desactivar | RN-44, RN-50, RN-65 |
+| **Bodegas** | Alta y configuración de pasillos, estantes y niveles con vista previa | RN-45 |
 
 ---
 
 ## 6. Cálculos y fórmulas
-
-### 6.1 Implementados
-
-**Tiempo disponible** (RN-09, `solicitudScreen.jsx`)
-
-```
-porcentajeTiempo = (horas × 60 + minutos) / (8 × 60) × 100
-Ejemplo: (2 × 60 + 15) / 480 × 100 = 135 / 480 × 100 = 28,1 %  → ancho de la barra
-```
-
-**Semáforo de discrepancia** (RN-08, `getDiscrepancyColor`)
-
-| Discrepancia | Color | Significado |
-|---|---|---|
-| Menos de 10 % | Negro `#0a0a0a` | Aceptable |
-| De 10 % a 19 % | Rojo claro `#f87171` | Requiere revisión |
-| 20 % o más | Rojo `#dc2626` | Crítica |
-
-La barra de cada bodega ocupa un ancho igual al porcentaje de discrepancia.
-
-**Código de reporte** (RN-13, `enviarReporte`)
-
-```
-codigo = "REP-" + rellenar_con_ceros(cantidad_de_reportes + 1, 3 dígitos)
-Con 2 reportes en la lista → REP-003
-```
-
-**Detector de movimiento** (RN-18)
-
-```
-magnitud = √(x² + y² + z²)                    (en g, cada 500 ms)
-movimiento = abs(magnitud_actual − magnitud_anterior) > 0,35
-```
-
-Con el teléfono quieto, la magnitud se mantiene cerca de 1 g (la gravedad). Un movimiento brusco la cambia más de 0,35 g entre dos lecturas.
-
-### 6.2 Planificados
 
 **Diferencia y discrepancia de un producto** (RN-21)
 
@@ -267,13 +245,13 @@ diferencia = contado − sistema          (< 0 faltante · = 0 cuadra · > 0 sob
 discrepancia = abs(diferencia) / sistema × 100     (si sistema = 0 y contado > 0 → 100 %)
 ```
 
-**Discrepancia de una bodega** (RN-22)
+**Discrepancia de un conteo o de una bodega** (RN-22): solo con los productos contados.
 
 ```
-discrepancia_bodega = Σ abs(diferencias) / Σ sistema × 100
+discrepancia = Σ abs(diferencias) / Σ sistema × 100
 ```
 
-**Ejemplo (Bodega A, conteo cíclico de 5 productos):**
+**Ejemplo (Bodega A, conteo de 5 productos):**
 
 | Producto | Sistema | Contado | Diferencia |
 |---|---|---|---|
@@ -286,7 +264,39 @@ discrepancia_bodega = Σ abs(diferencias) / Σ sistema × 100
 - **Parcial:** (6 + 0 + 12 + 9) / (40 + 60 + 50 + 30) = 27 / 180 = **15 %** → revisar.
 - **Al finalizar sin contar los audífonos** (pasan a 0, RN-25): (27 + 20) / (180 + 20) = 47 / 200 = **23,5 %** → crítica.
 
-**Discrepancia promedio** (Panel del administrador): promedio de la última discrepancia de cada bodega → (15 + 8 + 22 + 5) / 4 = **12,5 %**.
+**Semáforo** (RN-08)
+
+| Discrepancia | Color | Significado |
+|---|---|---|
+| Menos de 10 % | Negro | Aceptable |
+| De 10 % a 19 % | Rojo claro | Revisar |
+| 20 % o más | Rojo | Crítica |
+
+**Tiempo disponible** (RN-09)
+
+```
+porcentaje = tiempo que falta / duración de la ventana × 100
+Ventana 8:00–14:00 (6 h) a las 11:45 → quedan 2 h 15 min → 135 / 360 = 37,5 %
+```
+
+**Ventana de un reconteo** (RN-55)
+
+```
+desde = ahora          hasta = ahora + mínimo(8 h, duración de la ventana original)
+```
+
+**Estado de un producto en el mapa** (RN-31): con un reporte *En revisión* → crítica; sin conteo o sin contar → sin contar; 20 % o más → crítica; de 10 % a 19 % → media; menos de 10 % → sin novedad.
+
+**Discrepancia promedio del Panel** (RN-62): promedio de la última discrepancia de cada bodega → (15 + 8 + 22 + 5) / 4 = **12,5 %**.
+
+**Códigos** (RN-13): `REP-` y `PRD-` más el número con tres dígitos (`REP-003`, `PRD-055`).
+
+**Detector de movimiento** (RN-18)
+
+```
+magnitud = √(x² + y² + z²)                    (en g, cada 500 ms)
+movimiento = abs(magnitud_actual − magnitud_anterior) > 0,35
+```
 
 ---
 
@@ -295,33 +305,31 @@ discrepancia_bodega = Σ abs(diferencias) / Σ sistema × 100
 ### 7.1 Reporte de defecto
 
 ```
-                 (operador)               (administrador, planificado)
    [nuevo] ──▶ En revisión ──┬──▶ Aprobado   → se dan de baja las unidades afectadas
                              └──▶ Rechazado  → con motivo visible para el operador
 ```
 
-| Estado | Badge | Estado en la app |
-|---|---|---|
-| En revisión | Fondo rojo suave, texto rojo | Implementado: lo asigna `enviarReporte` |
-| Aprobado | Negro | Solo aparece en los datos de ejemplo; la aprobación está planificada |
-| Rechazado | Contorno negro | Planificado; hoy caería en el badge gris por defecto |
+Un reporte decidido no se vuelve a decidir (RN-40).
 
-### 7.2 Conteo — **Planificado**
+### 7.2 Conteo
 
 ```
 Programado ──▶ En curso ──▶ Por revisar ──▶ Revisado
                   ▲              │
                   └── reconteo ──┘
+
+Programado ──▶ Por revisar    si pasa su hora de fin y nadie lo inició (todo en 0)
+Programado ──▶ (se elimina)   si el administrador lo cancela antes de su hora de inicio
 ```
 
 | Transición | Disparador | Regla |
 |---|---|---|
-| Programado → En curso | Llega la hora de inicio | RN-32 |
-| En curso → Por revisar | El operador finaliza o se agota el tiempo | RN-25, RN-26 |
-| Por revisar → Revisado | El administrador aprueba el ajuste | RN-36 |
-| Por revisar → En curso | El administrador pide reconteo con motivo | RN-37 |
-
-En Gestión, el operador ve **Revisado** solo cuando el conteo está *Revisado*, y **Pendiente** en cualquier otro estado. Esto ya coincide con la lógica actual de `getEstadoEstilo` (RN-19).
+| Programado → En curso | El responsable toca *Iniciar conteo de hoy* entre la hora de inicio y la de fin | RN-32, RN-47, RN-49 |
+| En curso → Por revisar | El operador finaliza, o se agota el tiempo | RN-25, RN-26, RN-64 |
+| Programado → Por revisar | Pasa la hora de fin y nadie lo inició: se cierra solo con todo en 0 | RN-26, RN-53, RN-64 |
+| Por revisar → Revisado | El administrador aprueba el ajuste | RN-36, RN-53, RN-54 |
+| Por revisar → En curso | El administrador pide reconteo con motivo | RN-37, RN-55 |
+| Programado → (se elimina) | El administrador lo cancela antes de la hora de inicio | RN-48 |
 
 ---
 
@@ -329,119 +337,266 @@ En Gestión, el operador ve **Revisado** solo cuando el conteo está *Revisado*,
 
 | ID | Regla | Estado | Dónde |
 |---|---|---|---|
-| RN-01 | No se puede iniciar sesión con correo o contraseña vacíos (los espacios no cuentan) | Implementada | `loginScreen.jsx` · `iniciarSesion` |
-| RN-02 | Solo entra la cuenta de prueba `estudiante@uleam.edu.ec` / `123456` | Implementada | `loginScreen.jsx` · constantes |
-| RN-03 | El rol lo define la cuenta: operador → Inicio; administrador (`admin@uleam.edu.ec` / `admin123`) → Panel | Planificada | Guía 5.1 |
-| RN-04 | Un usuario inactivo no puede iniciar sesión | Planificada | Guía 6.1 |
-| RN-05 | Se puede cerrar sesión desde el perfil (operador) o desde *Más* (administrador) | Planificada | Guía 7.4 y 8.6 |
-| RN-06 | Después del login se abre Inicio | Implementada | `App.js` · `pantallaActual = 'inicio'` |
-| RN-07 | Se navega solo con el menú inferior; se muestra una pantalla a la vez | Implementada | `App.js`, `menuInferior.jsx` |
-| RN-08 | Semáforo de discrepancia: menos de 10 % negro, de 10 % a 19 % rojo claro, 20 % o más rojo | Implementada | `solicitudScreen.jsx` · `getDiscrepancyColor` |
-| RN-09 | El tiempo disponible se muestra como proporción de una jornada de 8 h | Parcial: valores fijos | `solicitudScreen.jsx` · `porcentajeTiempo` |
-| RN-10 | Un reporte necesita producto, tipo de defecto y descripción no vacía | Implementada | `reporteScreen.jsx` · `enviarReporte` |
-| RN-11 | Un reporte necesita una foto como evidencia | Implementada | `reporteScreen.jsx` · `enviarReporte` |
-| RN-12 | Para usar la cámara o la galería se pide permiso. La foto se recorta en 4:3 con calidad 0.8. Si se cancela, no cambia nada | Implementada | `tomarFoto`, `seleccionarImagen` |
-| RN-13 | El código del reporte es correlativo: `REP-` + (cantidad + 1), con tres dígitos | Implementada | `enviarReporte` |
-| RN-14 | Todo reporte nuevo nace *En revisión* | Implementada | `enviarReporte` |
-| RN-15 | Los reportes se listan del más reciente al más antiguo | Implementada | `setReportes([nuevo, ...reportes])` |
-| RN-16 | Los reportes se conservan al cambiar de pestaña, pero no al cerrar la app. El formulario a medio llenar se pierde al salir | Implementada | Estado `reportes` en `App.js` |
-| RN-17 | Se puede consultar la ubicación GPS con permiso; se muestran latitud, longitud y precisión | Parcial: no se guarda en el reporte | `reporteScreen.jsx` · `obtenerUbicacion` |
-| RN-18 | Se detecta movimiento brusco si la magnitud de la aceleración cambia más de 0,35 g entre lecturas de 500 ms | Parcial: solo informativo | `reporteScreen.jsx` · `useEffect` |
-| RN-19 | Una revisión es *Revisado* o *Pendiente*; cualquier estado distinto de Revisado se muestra como Pendiente | Implementada | `perfilScreen.jsx` · `getEstadoEstilo` |
-| RN-20 | La cantidad en sistema es de solo lectura para el operador; con conteo ciego no se muestra | Planificada | Guía 7.1 |
-| RN-21 | Diferencia = contado − sistema; faltante, cuadra o sobrante; discrepancia del producto en % | Planificada | Guía 7.1 · sección 6.2 |
-| RN-22 | Discrepancia de bodega = Σ abs(diferencias) / Σ sistema | Planificada | Sección 6.2 |
-| RN-23 | La observación es obligatoria si la discrepancia del producto es de 20 % o más | Planificada | Guía 7.1 |
-| RN-24 | Recontar un producto reemplaza el valor anterior | Planificada | Guía 7.1 |
-| RN-25 | Al finalizar, los productos sin contar se registran con 0 (faltante total) | Planificada | Guía 7.1 |
-| RN-26 | Si se agota el tiempo, el conteo se cierra solo con la regla RN-25 | Planificada | Guía 7.1 |
-| RN-27 | Las unidades defectuosas se cuentan igual; el reporte sirve para darlas de baja | Planificada | Guía 7.1 |
-| RN-28 | Un producto se identifica por su código de barras EAN-13; si no existe, es de otra bodega o está inactivo, no se puede asignar | Planificada | Guía 7.2 |
-| RN-29 | Una ubicación tiene el formato `P{pasillo}-E{estante}-N{nivel}` y solo existe si el administrador la configuró | Planificada | Guía 5.4 y 8.9 |
-| RN-30 | Asignar la misma ubicación que ya tiene el producto no genera cambios. Cada asignación queda en el historial | Planificada | Guía 7.2 |
-| RN-31 | En el mapa, cada estante toma el peor estado de sus productos: crítica > media > sin contar > sin novedad > vacío | Planificada | Guía 7.3 |
-| RN-32 | Un conteo programado empieza a la hora de inicio y su cronómetro corre hasta la hora de fin | Planificada | Guía 8.3 |
-| RN-33 | Un conteo dura como máximo 8 h y no puede programarse en una fecha pasada | Planificada | Guía 8.3 |
-| RN-34 | Una bodega o un responsable no pueden tener dos conteos en el mismo horario | Planificada | Guía 8.3 |
-| RN-35 | El alcance puede ser toda la bodega, una categoría o productos seleccionados (conteo cíclico) | Planificada | Guía 8.3 |
-| RN-36 | Aprobar un ajuste reemplaza el stock del sistema por lo contado, no se puede deshacer y queda registrado quién lo hizo y cuándo | Planificada | Guía 8.4 |
-| RN-37 | Un reconteo exige al menos un producto y un motivo; el conteo vuelve a *En curso* solo con esos productos | Planificada | Guía 8.4 |
-| RN-38 | Un reporte indica las unidades afectadas: mínimo 1 y máximo el stock del producto | Planificada | Guía 6.4 |
-| RN-39 | Aprobar un reporte da de baja sus unidades afectadas; si el stock no alcanza, no se aprueba | Planificada | Guía 8.5 |
-| RN-40 | Rechazar un reporte exige motivo; un reporte decidido no se modifica | Planificada | Guía 8.5 |
-| RN-41 | El stock de un producto solo se fija al crearlo; después cambia únicamente por ajustes de conteo o bajas aprobadas | Planificada | Guía 8.7 |
-| RN-42 | El código de barras es obligatorio, de 13 dígitos y único | Planificada | Guía 8.7 |
-| RN-43 | Un producto en un conteo en curso no se puede desactivar; uno inactivo no aparece en conteos ni en el escáner | Planificada | Guía 8.7 |
-| RN-44 | El correo de un usuario debe ser `@uleam.edu.ec` y único. Nadie puede desactivarse a sí mismo y siempre debe quedar un administrador activo | Planificada | Guía 8.8 |
-| RN-45 | No se puede reducir la distribución de una bodega si elimina ubicaciones con productos | Planificada | Guía 8.9 |
+| RN-01 | No se puede iniciar sesión con correo o contraseña vacíos (los espacios no cuentan) | Implementada | `repo.js` · `iniciarSesion` |
+| RN-02 | Entra quien tenga un correo y una contraseña registrados. Cuentas de ejemplo: `estudiante@uleam.edu.ec` / `123456` (operador) y `admin@uleam.edu.ec` / `admin123` (administrador) | Implementada | `iniciarSesion`, `seed.js` |
+| RN-03 | El rol lo define la cuenta: operador → Inicio; administrador → Panel | Implementada | `AppContext.jsx` · `INICIO` |
+| RN-04 | Un usuario inactivo no puede iniciar sesión | Implementada | `iniciarSesion` |
+| RN-05 | Se puede cerrar sesión desde el perfil (operador) o desde *Más* (administrador), con confirmación | Implementada | `inicioScreen.jsx`, `admin/panel.jsx` |
+| RN-06 | Después del login se abre Inicio (operador) o Panel (administrador) | Implementada | `AppContext.jsx` · `entrar` |
+| RN-07 | Se navega con el menú inferior de cada rol y con una pila de pantallas; el menú se oculta en las subpantallas | Implementada | `App.js`, `menuInferior.jsx` |
+| RN-08 | Semáforo de discrepancia: menos de 10 % negro, de 10 % a 19 % rojo claro, 20 % o más rojo | Implementada | `inventario.js` · `nivel`, `ui.jsx` · `colorNivel` |
+| RN-09 | El tiempo disponible es lo que falta para la hora de fin del conteo activo, sobre la duración de su ventana | Implementada | `solicitudScreen.jsx` · `Tiempo` |
+| RN-10 | Un reporte necesita producto, tipo de defecto y descripción no vacía | Implementada | `repo.js` · `crearReporte` |
+| RN-11 | Un reporte necesita una foto como evidencia | Implementada | `crearReporte` |
+| RN-12 | Para usar la cámara o la galería se pide permiso. La foto se recorta en 4:3 con calidad 0,8. Si se cancela, no cambia nada | Implementada | `reporteScreen.jsx` |
+| RN-13 | Los códigos son correlativos: `REP-001`… para reportes y `PRD-001`… para productos | Implementada | `codigoReporte`, `proximoCodigo` |
+| RN-14 | Todo reporte nuevo nace *En revisión* | Implementada | `crearReporte` |
+| RN-15 | Los reportes se listan del más reciente al más antiguo | Implementada | `listarReportes` |
+| RN-16 | Los datos se guardan en SQLite y sobreviven al cierre de la app. El formulario a medio llenar se pierde al salir | Implementada | `baseLocal.js` |
+| RN-17 | Se puede consultar la ubicación GPS con permiso; se muestran latitud, longitud y precisión | Implementada | `reporteScreen.jsx` |
+| RN-18 | Se detecta movimiento brusco si la magnitud de la aceleración cambia más de 0,35 g entre lecturas de 500 ms | Parcial: solo informativo | `reporteScreen.jsx` |
+| RN-19 | Una revisión es *Revisado* o *Pendiente*; cualquier estado distinto de Revisado se muestra como Pendiente | Implementada | `perfilScreen.jsx` |
+| RN-20 | La cantidad en sistema es de solo lectura para el operador; en conteo ciego no se muestra | Implementada | `conteoScreen.jsx` |
+| RN-21 | Diferencia = contado − sistema; faltante, cuadra o sobrante; discrepancia del producto en % | Implementada | `inventario.js` · `resultado`, `pctProducto` |
+| RN-22 | Discrepancia de un conteo o bodega = Σ abs(diferencias) / Σ sistema, con los productos contados | Implementada | `inventario.js` · `resumen` |
+| RN-23 | La observación es obligatoria si la discrepancia del producto es de 20 % o más (no en conteo ciego) | Implementada | `exigeObservacion`, `guardarLinea` |
+| RN-24 | Recontar un producto reemplaza el valor anterior | Implementada | `guardarLinea` |
+| RN-25 | Al finalizar, los productos sin contar se registran con 0 (faltante total); en un reconteo conservan su valor anterior | Implementada | `repo.js` · `cerrar` |
+| RN-26 | Si se agota el tiempo, el conteo se cierra solo con la regla RN-25 | Implementada | `sincronizar` |
+| RN-27 | Las unidades defectuosas se cuentan igual; el reporte sirve para darlas de baja (RN-56 evita descontarlas dos veces) | Implementada | `aprobarReporte` |
+| RN-28 | Un producto se identifica por su código de barras EAN-13; si no existe, es de otra bodega o está inactivo, no se puede asignar | Implementada | `validarEscaneo` |
+| RN-29 | Una ubicación tiene el formato `P{pasillo}-E{estante}-N{nivel}` y solo existe si la bodega la tiene configurada | Implementada | `inventario.js` · `ubicacionExiste` |
+| RN-30 | Asignar la misma ubicación que ya tiene el producto no genera cambios. Cada asignación queda en el historial | Implementada | `asignarUbicacion` |
+| RN-31 | En el mapa, cada estante toma el peor estado de sus productos: crítica > media > sin contar > sin novedad > vacío | Implementada | `inventario.js` · `armarMapa` |
+| RN-32 | Un conteo programado se puede iniciar desde su hora de inicio y su cronómetro corre hasta la hora de fin | Implementada | `iniciarConteo` |
+| RN-33 | Un conteo dura como máximo 8 h y no puede programarse en una fecha pasada | Implementada | `validarProgramacion` |
+| RN-34 | Una bodega o un responsable no pueden tener dos conteos en el mismo horario | Implementada | `validarProgramacion` |
+| RN-35 | El alcance puede ser toda la bodega, una categoría o productos seleccionados (conteo cíclico) | Implementada | `programarConteo` |
+| RN-36 | Aprobar un ajuste reemplaza el stock del sistema por lo contado, no se puede deshacer y queda registrado quién lo hizo y cuándo | Implementada | `aprobarAjuste` |
+| RN-37 | Un reconteo exige al menos un producto y un motivo; el conteo vuelve a *En curso* solo con esos productos | Implementada | `pedirReconteo` |
+| RN-38 | Un reporte indica las unidades afectadas: mínimo 1 y máximo el stock del producto | Implementada | `crearReporte` |
+| RN-39 | Aprobar un reporte da de baja sus unidades; si el stock no alcanza, no se aprueba | Implementada | `aprobarReporte` |
+| RN-40 | Rechazar un reporte exige motivo; un reporte decidido no se modifica | Implementada | `rechazarReporte` |
+| RN-41 | El stock de un producto solo se fija al crearlo; después cambia únicamente por ajustes de conteo o bajas aprobadas | Implementada | `guardarProducto` |
+| RN-42 | El código de barras es obligatorio, de 13 dígitos y único (no se valida el dígito de control) | Implementada | `esBarras`, `guardarProducto` |
+| RN-43 | Un producto en un conteo en curso no se puede desactivar; uno inactivo no aparece en conteos ni en el escáner | Implementada | `cambiarActivoProducto` |
+| RN-44 | El correo de un usuario debe ser `@uleam.edu.ec` y único. Nadie puede desactivarse a sí mismo y siempre debe quedar un administrador activo | Implementada | `guardarUsuario`, `cambiarActivoUsuario` |
+| RN-45 | No se puede reducir la distribución de una bodega si elimina ubicaciones con productos | Implementada | `guardarBodega` |
+| RN-46 | Un conteo no se programa con la hora de fin ya pasada | Implementada | `validarProgramacion` |
+| RN-47 | Al iniciar un conteo, el stock «en sistema» se toma en ese momento, se quitan los productos desactivados y, si el alcance es toda la bodega o una categoría, se suman los productos nuevos | Implementada | `iniciarConteo` |
+| RN-48 | Un conteo se edita o se cancela solo mientras esté *Programado*; cancelar, además, solo antes de su hora de inicio | Implementada | `programarConteo`, `cancelarConteo` |
+| RN-49 | El botón de Inventarios depende de la hora y del estado: continuar, iniciar, esperar o ninguno | Implementada | `inventario.js` · `botonConteo` |
+| RN-50 | Un operador con conteos programados o en curso no cambia de rol ni de bodega, ni se desactiva | Implementada | `guardarUsuario`, `cambiarActivoUsuario` |
+| RN-51 | Solo el responsable cuenta, y solo mientras el conteo está *En curso* y queda tiempo | Implementada | `guardarLinea`, `conteoScreen.jsx` |
+| RN-52 | En un conteo ciego en curso el operador no ve el stock, las diferencias ni el resultado en el mapa y las tarjetas; un reporte hecho desde ahí no tiene tope de unidades hasta que se aprueba | Implementada | `conteoScreen.jsx`, `datosMapa`, `crearReporte` |
+| RN-53 | Un conteo donde nadie contó nada no se aprueba (dejaría el stock en cero): se pide reconteo | Implementada | `aprobarAjuste` |
+| RN-54 | No se aprueba un ajuste si la misma bodega tiene un conteo anterior por revisar | Implementada | `aprobarAjuste` |
+| RN-55 | Un reconteo dura lo mismo que la ventana original (máximo 8 h) desde que se pide; no se pide si la bodega o el responsable están ocupados, o si el responsable está inactivo | Implementada | `pedirReconteo`, `ventanaReconteo` |
+| RN-56 | No se aprueba un reporte de un producto que está en un conteo en curso o por revisar: primero se aprueba ese ajuste | Implementada | `aprobarReporte` |
+| RN-57 | Un reporte hecho desde un conteo queda ligado a él y aparece en su revisión | Implementada | `crearReporte`, `revision.jsx` |
+| RN-58 | El operador ve solo sus propios reportes | Implementada | `reporteScreen.jsx` |
+| RN-59 | Si el operador consultó su ubicación, el reporte guarda latitud y longitud | Implementada | `crearReporte` |
+| RN-60 | Inicio e Inventarios salen de los conteos reales: los contadores suman todas las bodegas; *A cargo hoy* y la ventana salen del conteo de hoy del operador, y el cronómetro del que puede iniciar o continuar | Implementada | `datosInicio`, `inicioScreen.jsx` |
+| RN-61 | Gestión muestra una revisión por bodega: su conteo más reciente que ya empezó | Implementada | `perfilScreen.jsx` |
+| RN-62 | El Panel cuenta conteos en curso, por revisar y reportes por aprobar; el promedio usa la última discrepancia de cada bodega; «requieren atención» son las de 10 % o más | Implementada | `datosPanel` |
+| RN-63 | La bodega de un producto no cambia después de crearlo | Implementada | `guardarProducto` |
+| RN-64 | Los conteos vencidos se cierran solos al abrir la app, cada 15 s y cuando un cronómetro llega a cero | Implementada | `sincronizar`, `AppContext.jsx` |
+| RN-65 | La contraseña temporal tiene al menos 6 caracteres y se muestra una sola vez, al crear el usuario | Implementada | `guardarUsuario`, `usuarios.jsx` |
+| RN-66 | Las contraseñas se guardan en texto plano en SQLite | Límite conocido (prototipo) | `esquema.js` |
 
 ---
 
-## 9. Validaciones y mensajes implementados
+## 9. Auditoría de huecos entre flujos
 
-| Pantalla | Disparador | Título | Mensaje |
-|---|---|---|---|
-| Login | Correo o contraseña vacíos | Datos incompletos | Por favor ingresa correo y contraseña. |
-| Login | Credenciales que no coinciden | Credenciales incorrectas | El correo o la contraseña son incorrectos. |
-| Reporte | Falta producto, tipo o descripción | Campos incompletos. | Selecciona el producto, el tipo de defecto y escribe una descripción. |
-| Reporte | Falta la foto | Falta la evidencia. | Toma o selecciona una foto del producto defectuoso. |
-| Reporte | Envío correcto | Reporte enviado. | El reporte quedó en revisión. |
-| Reporte | Permiso de galería denegado | Permiso denegado para acceder a la galería. | No se puede acceder a la galería de imágenes. |
-| Reporte | Permiso de cámara denegado | Permiso denegado para acceder a la cámara. | No se puede acceder a la cámara. |
-| Reporte | Error al elegir la imagen | Error al seleccionar la imagen. | Ocurrió un error al intentar seleccionar la imagen. |
-| Reporte | Error al tomar la foto | Error al tomar la foto. | Ocurrió un error al intentar tomar la foto. |
-| Reporte | Permiso de ubicación denegado | Permiso requerido | Autoriza el acceso a tu ubicacion para continuar |
-| Reporte | Error al obtener la ubicación | Ubicacion no disponible | No se pudo obtener la ubicacion actual. |
+Antes de programar se recorrió cada flujo contra los demás (programar → contar → revisar → ajustar → reportar → administrar) buscando situaciones que la guía no resolvía. Estos fueron los huecos y cómo se cerraron.
 
-Los mensajes de los procesos planificados están en la guía de Figma, en la sección de cada pantalla.
-
-> Los textos de ubicación están sin tildes ("ubicacion") en el código. Conviene corregirlos para que coincidan con el resto de la app.
-
----
-
-## 10. Datos de ejemplo y brechas conocidas
-
-### 10.1 Datos de ejemplo actuales
-
-| Dato | Archivo | Comentario |
+| Hueco | Riesgo | Cómo quedó |
 |---|---|---|
-| Cuenta de operador | `loginScreen.jsx` | Fija en el código |
-| Métricas de Inicio (2, 3, 4), responsable y ventana 8:00 AM – 2:00 PM | `inicioScreen.jsx` | Texto fijo; las métricas no tienen definición de negocio |
-| 4 bodegas con discrepancia (15 %, 8 %, 22 %, 5 %) | `solicitudScreen.jsx` | No salen de ningún conteo |
-| 4 productos | `reporteScreen.jsx` | No están ligados a las bodegas de Inventarios |
-| 2 reportes iniciales (REP-001 Aprobado, REP-002 En revisión) | `App.js` | Único dato compartido entre pantallas |
-| 4 revisiones de bodega | `perfilScreen.jsx` | No se relacionan con los reportes |
+| Programar «hacia atrás» | Un conteo que nace ya vencido | Se rechaza (RN-46) |
+| Cambios entre programar y empezar | Contar con un stock y una lista de productos viejos | El stock se toma al empezar; se quitan inactivos; se suman nuevos si el alcance no es una selección (RN-47) |
+| Editar o cancelar un conteo | Cambiar algo que el operador ya está usando | Solo mientras esté *Programado*; cancelar, antes de la hora de inicio (RN-48) |
+| Qué ve el operador | Un botón que no sabe qué hacer según la hora | Continuar, iniciar, esperar o ninguno (RN-49) |
+| Usuario con conteos | Conteos sin dueño o con un dueño de otra bodega | Se bloquea hasta reasignar (RN-50) |
+| Quién cuenta | Que otro usuario edite un conteo ajeno o ya cerrado | Solo el responsable y solo con tiempo (RN-51) |
+| Conteo ciego | Que el stock se vea por el mapa, las tarjetas o los reportes | Todo se oculta mientras está en curso; los reportes validan al aprobar (RN-52) |
+| Conteo que se cierra vacío | Aprobarlo dejaría todo el stock en cero | No se aprueba; se pide reconteo (RN-53) |
+| Conteos pendientes en una bodega | Aprobar uno nuevo antes que el anterior | Se aprueban en orden (RN-54) |
+| Reconteo | Sin duración, sin choques de horario y sin saber qué pasa con lo no recontado | Ventana nueva desde que se pide; revisa choques; lo no recontado se conserva (RN-55) |
+| Reporte contra conteo abierto | Descontar dos veces: por la baja y por el ajuste | Se aprueba primero el ajuste (RN-56) |
+| Reporte sin conteo | No se sabe de dónde salió | Queda ligado y aparece en la Revisión (RN-57) |
+| Reportes de otros | Un operador viendo los reportes de todos | Ve solo los suyos (RN-58) |
+| GPS | La ubicación se muestra pero se pierde | Se guarda con el reporte (RN-59) |
+| Datos fijos en Inicio e Inventarios | Números que no salen de ningún conteo; jornada de 8 h aunque la ventana sea de 6 | Salen de los conteos; el cronómetro usa la ventana real (RN-09, RN-60) |
+| Gestión desconectada | Revisiones que no vienen de los conteos | Salen del conteo más reciente (RN-61) |
+| Panel | Promedio, «atención» y actividad sin definir | Definidos (RN-62) |
+| Editar un producto | Mover un producto de bodega o cambiar su stock a mano | Solo cambia al crearlo o por ajustes y bajas (RN-41, RN-63) |
+| App cerrada con un conteo vencido | El conteo seguiría «en curso» al volver | Se cierra al abrir, cada 15 s y al llegar a cero (RN-64) |
+| Alta de usuarios | Sin contraseña inicial definida | Temporal, de 6 o más caracteres, visible una vez (RN-65) |
+| Seguridad del prototipo | Contraseñas sin cifrar | Límite conocido (RN-66) |
 
-### 10.2 Brechas y decisiones pendientes
-
-| # | Brecha | Impacto en el negocio | Recomendación |
-|---|---|---|---|
-| 1 | **Jornada inconsistente.** Inicio dice "8:00 AM – 2:00 PM" (6 h), pero el cronómetro calcula sobre 8 h | El porcentaje de tiempo es engañoso (28,1 % en vez de 37,5 %) | Decidir la regla: calcular sobre la duración real de la ventana programada |
-| 2 | La ubicación GPS no se guarda en el reporte ni se limpia al enviar | El reporte no tiene evidencia del lugar; el siguiente reporte muestra una ubicación vieja | Agregar `ubicacion` al objeto `nuevoReporte` y limpiarla con el resto del formulario |
-| 3 | El detector de movimiento no afecta nada | Funcionalidad sin propósito de negocio | Usarlo para advertir antes de la foto, o registrarlo en el reporte |
-| 4 | En `solicitudScreen.jsx`, `obtenerUbicacion` no está conectada a ningún botón y tiene errores: usa `PermissionStatus.status` (no definido) en vez de `location.status`, no importa `Alert` y no corta la ejecución con `return` si se niega el permiso | Hoy no se nota porque nunca se ejecuta; fallaría al conectarla | Corregir esos tres puntos o eliminar la función si no se va a usar |
-| 5 | Los datos no están conectados entre pantallas | No se puede rastrear un producto del conteo al reporte o a la revisión | Centralizar productos y bodegas en `App.js`/`Context` o en un backend |
-| 6 | La fecha del reporte usa `toLocaleDateString()` | El formato depende del idioma del teléfono y no coincide con el de los datos de ejemplo ("Oct 1") | Fijar un formato único |
-| 7 | No hay cierre de sesión ni roles | No se puede demostrar el flujo del administrador | Implementar RN-03 a RN-05 |
-| 8 | Todo se pierde al cerrar la app | No hay historial real de reportes | AsyncStorage para el prototipo; backend con autenticación para producción |
-| 9 | `CreateProfile.jsx` no está conectada y tiene errores (falta importar `TextInput` y usa `result.cancelled` / `result.uri`) | Ninguno mientras no se use | Eliminarla o corregirla |
+---|---|---|
+| Programar «hacia atrás» | Se podía programar un conteo cuya hora de fin ya pasó | Se rechaza (RN-46) |
+| Cambios entre programar y empezar | El stock, los productos nuevos o los desactivados cambian mientras el conteo espera | El stock se toma al empezar; se quitan inactivos; se suman nuevos si el alcance no es una selección (RN-47) |
+| Editar o cancelar un conteo | No estaba claro hasta cuándo | Solo mientras esté *Programado*; cancelar, antes de la hora de inicio (RN-48) |
+| Qué ve el operador | Faltaba definir el botón según hora y estado | Continuar, iniciar, esperar o ninguno (RN-49) |
+| Usuario con conteos | Cambiar de rol, de bodega o desactivar a un operador dejaba conteos huérfanos | Se bloquea hasta reasignar (RN-50) |
+| Quién cuenta | Otro usuario podía editar un conteo ajeno o ya cerrado | Solo el responsable y solo con tiempo (RN-51) |
+| Conteo ciego | Se escapaba información por el mapa, las tarjetas y los reportes | Todo se oculta mientras está en curso; los reportes validan al aprobar (RN-52) |
+| Conteo que se cierra vacío | Aprobarlo dejaba todo el stock en cero | No se aprueba; se pide reconteo (RN-53) |
+| Conteos pendientes en una bodega | Se podía aprobar uno nuevo antes que el anterior | Se aprueban en orden (RN-54) |
+| Reconteo | Faltaba su duración, los choques de horario y qué pasa con lo no recontado | Ventana nueva desde que se pide; revisa choques; lo no recontado se conserva (RN-55) |
+| Reporte contra conteo abierto | Aprobar una baja y luego un ajuste descontaba dos veces | Se aprueba primero el ajuste (RN-56) |
+| Reporte sin conteo | El reporte no se podía rastrear hasta el conteo | Queda ligado y aparece en la Revisión (RN-57) |
+| Reportes de otros | Un operador veía los reportes de todos | Ve solo los suyos (RN-58) |
+| GPS que no se guardaba | La ubicación solo se mostraba | Se guarda con el reporte (RN-59) |
+| Datos fijos en Inicio e Inventarios | Contadores, responsable y ventana eran texto fijo; la jornada tenía 8 h aunque la ventana fuera de 6 | Salen de los conteos; el cronómetro usa la ventana real (RN-09, RN-60) |
+| Gestión desconectada | Las revisiones no venían de los conteos | Salen de su conteo más reciente (RN-61) |
+| Panel | Faltaba definir promedio, «atención» y actividad | Definidos (RN-62) |
+| Editar un producto | Se podía mover de bodega o cambiar el stock a mano | Solo cambia al crearlo o por ajustes y bajas (RN-41, RN-63) |
+| App cerrada con un conteo vencido | El conteo seguía «en curso» al volver a abrir | Se cierra al abrir, cada 15 s y al llegar a cero (RN-64) |
+| Alta de usuarios | Faltaba definir la contraseña inicial | Temporal, de 6 o más caracteres, visible una vez (RN-65) |
+| Seguridad del prototipo | Las contraseñas no están cifradas | Se deja como límite conocido (RN-66) |
 
 ---
 
-## 11. Glosario
+## 10. Validaciones y mensajes
+
+Los textos de cada pantalla están en [`GUIA_DISENO_FIGMA.md`](./GUIA_DISENO_FIGMA.md). Los de abajo son los que salen de las reglas (`repo.js` y `inventario.js`); `{…}` marca un dato que se completa solo.
+
+| Pantalla | Título | Mensaje |
+|---|---|---|
+| Login | Datos incompletos | Por favor ingresa correo y contraseña. |
+| Login | Credenciales incorrectas | El correo o la contraseña son incorrectos. |
+| Login | Usuario inactivo | Comunícate con el administrador. |
+| Usuarios | Campos incompletos | Completa nombre, correo, rol, bodega y contraseña temporal. |
+| Usuarios | Correo no válido | Usa un correo que termine en @uleam.edu.ec. |
+| Usuarios | Correo duplicado | Ya existe un usuario con ese correo. |
+| Usuarios | Contraseña corta | La contraseña debe tener al menos 6 caracteres. |
+| Usuarios | Conteo asignado | Reasigna sus conteos antes de cambiar su rol o su bodega. |
+| Usuarios | Acción no permitida | Siempre debe quedar un administrador activo. |
+| Usuarios | Acción no permitida | No puedes desactivarte a ti mismo. Siempre debe quedar un administrador activo. |
+| Usuarios | Conteo asignado | Reasigna su conteo antes de desactivarlo. |
+| Bodegas | Campos incompletos | Completa el nombre y la categoría. |
+| Bodegas | Nombre duplicado | Ya existe una bodega con ese nombre. |
+| Bodegas | Distribución no válida | Usa de 1 a 8 pasillos, de 1 a 10 estantes y de 1 a 5 niveles. |
+| Productos | Campos incompletos | Completa nombre, código de barras, categoría y bodega. |
+| Productos | Código no válido | El código de barras debe tener 13 dígitos. |
+| Productos | Código duplicado | Ya existe un producto con ese código de barras. |
+| Productos | Ubicación no válida | La bodega no tiene esa ubicación. |
+| Productos | No se puede desactivar | El producto está en un conteo en curso. |
+| Escáner y Conteo | Código no registrado | Pide al administrador que registre el producto en el catálogo. |
+| Escáner y Conteo | Producto de otra bodega | Este producto pertenece a {bodega}. |
+| Escáner y Conteo | Producto inactivo | Este producto fue desactivado por el administrador. |
+| Escáner | Ubicación no válida | La bodega no tiene esa ubicación. |
+| Escáner | Sin cambios | El producto ya está en esa ubicación. |
+| Programar conteo | Responsable no válido | Elige un operador activo de esa bodega. |
+| Programar conteo | Sin productos | Elige una categoría. |
+| Programar conteo | Sin productos | No hay productos activos para contar con ese alcance. |
+| Programar conteo | Acción no permitida | Este conteo ya empezó y no se puede editar. |
+| Programar conteo | Acción no permitida | Solo se pueden cancelar conteos programados. |
+| Programar conteo | Acción no permitida | El conteo ya llegó a su hora de inicio y no se puede cancelar. |
+| Inventarios | Acción no permitida | Este conteo no está disponible para ti. |
+| Inventarios | Aún no empieza | El conteo empieza a las {hora}. |
+| Inventarios | Tiempo agotado | La ventana de este conteo ya terminó. |
+| Inventarios | Sin productos | No hay productos activos para contar. |
+| Conteo | Acción no permitida | Este conteo ya no se puede editar. |
+| Conteo | Producto fuera del conteo | Este producto no está incluido en el conteo de hoy. |
+| Conteo | Campos incompletos. | Selecciona un producto e ingresa la cantidad contada. |
+| Conteo | Falta la observación | Explica la diferencia: la discrepancia supera el 20 %. |
+| Conteo | Acción no permitida | Este conteo ya no se puede finalizar. |
+| Revisión | Acción no permitida | Este conteo no está esperando revisión. |
+| Revisión | Hay un conteo anterior sin revisar | Revisa primero el conteo de {bodega} del {fecha}. |
+| Revisión | Conteo sin productos contados | Nadie contó ningún producto. Solicita un reconteo. |
+| Revisión | Selecciona al menos un producto | Marca los productos que se deben volver a contar. |
+| Revisión | Falta el motivo | Escribe el motivo del reconteo. |
+| Revisión | Bodega ocupada | La bodega ya tiene un conteo programado o en curso en ese horario. |
+| Revisión | Responsable ocupado | El responsable ya tiene otro conteo en ese horario. |
+| Revisión | Responsable inactivo | Activa de nuevo al responsable antes de pedir el reconteo. |
+| Reportar defecto | Campos incompletos. | Selecciona el producto, el tipo de defecto y escribe una descripción. |
+| Reportar defecto | Falta la evidencia. | Toma o selecciona una foto del producto defectuoso. |
+| Reportar defecto | Unidades no válidas | Indica al menos 1 unidad afectada. |
+| Reportar defecto | Sin stock | El sistema marca 0 unidades de este producto. |
+| Reportar defecto | Unidades de más | El sistema solo tiene {N} unidades de este producto. |
+| Aprobar reportes | Acción no permitida | Este reporte ya fue decidido. |
+| Aprobar reportes | Producto en conteo | El producto está en un conteo sin cerrar. Aprueba primero el ajuste de ese conteo. |
+| Aprobar reportes | Stock insuficiente | El sistema solo tiene {N} unidades de {producto}. |
+| Aprobar reportes | Falta el motivo | Escribe el motivo del rechazo. |
+| Programar conteo | Campos incompletos | Completa bodega, responsable, fecha y horario. |
+| Programar conteo | Fecha no válida | El conteo no puede programarse en una fecha pasada. |
+| Programar conteo | Horario no válido | La hora de fin debe ser posterior a la de inicio y el conteo no puede durar más de 8 horas. |
+| Programar conteo | Horario no válido | La hora de fin ya pasó. Elige una hora posterior a la actual. |
+| Programar conteo | Sin productos | Selecciona al menos un producto. |
+| Programar conteo | Bodega ocupada | La bodega ya tiene un conteo programado o en curso en ese horario. |
+| Programar conteo | Responsable ocupado | El responsable ya tiene otro conteo en ese horario. |
+
+**Alertas propias de las pantallas**
+
+| Pantalla | Título | Mensaje |
+|---|---|---|
+| Reportar defecto | Permiso denegado para acceder a la cámara. | No se puede acceder a la cámara. |
+| Reportar defecto | Permiso denegado para acceder a la galería. | No se puede acceder a la galería de imágenes. |
+| Reportar defecto | Error al seleccionar la imagen. | Ocurrió un error al intentar seleccionar la imagen. |
+| Reportar defecto | Error al tomar la foto. | Ocurrió un error al intentar tomar la foto. |
+| Reportar defecto | Permiso requerido | Autoriza el acceso a tu ubicación para continuar. |
+| Reportar defecto | Ubicación no disponible | No se pudo obtener la ubicación actual. |
+| Reportar defecto | Reporte enviado. | El reporte quedó en revisión. |
+| Conteo | Quedan productos sin contar | {N} productos se registrarán con cantidad 0 (faltante total). ¿Finalizar igual? |
+| Conteo | Tiempo agotado | El conteo se cerró. Los productos sin contar se registraron como faltantes. |
+| Escáner | Campos incompletos. | Selecciona el pasillo, el estante y el nivel. |
+| Producto | Ubicación incompleta | Elige pasillo, estante y nivel, o quita la ubicación. |
+| Usuario | Usuario creado | Contraseña temporal: {clave}. Entrégasela ahora: no se volverá a mostrar. |
+
+**Confirmaciones:** ¿Cerrar sesión?, ¿Finalizar conteo?, Aprobar ajuste, Aprobar reporte, Cancelar conteo, Desactivar producto y Restablecer datos de ejemplo.
+**Avisos breves:** Ubicación asignada, Conteo programado / actualizado / cancelado, Ajuste aprobado, Reconteo solicitado, Reporte aprobado / rechazado, Producto guardado / activado / desactivado, Usuario guardado, Bodega guardada y Datos restablecidos.
+
+---
+
+## 11. Datos de ejemplo y límites conocidos
+
+### 11.1 Datos de ejemplo
+
+Salen de `src/data/seed.js` y se calculan **a partir de la hora actual**, así la demo siempre tiene un conteo en curso con tiempo.
+
+| Dato | Detalle |
+|---|---|
+| Usuarios | 1 administrador y 5 operadores (uno inactivo) |
+| Bodegas | Bodega A (Electrónica), Bodega B (Textil), Almacén C (Alimentos) y Oficina D (Suministros), con 312 ubicaciones en total |
+| Productos | 54, 4 de ellos bajo el mínimo |
+| Conteos | 6: tres revisados (Bodega A, Almacén C y Oficina D), uno por revisar (Bodega B), uno en curso y uno programado (Bodega A). Discrepancias de 15 %, 8 %, 22 % y 5 %: promedio 12,5 % |
+| Reportes | `REP-001` aprobado y `REP-002` en revisión |
+
+Desde *Más → Restablecer datos de ejemplo* se borra todo y se vuelve a sembrar.
+
+### 11.2 Límites conocidos
+
+| # | Límite | Qué significa | Para producción |
+|---|---|---|---|
+| 1 | Contraseñas en texto plano (RN-66) | Cualquiera con acceso al archivo de la base las lee | Servidor con contraseñas cifradas |
+| 2 | Los datos viven solo en el teléfono | Un administrador y un operador en teléfonos distintos no comparten nada | Backend con autenticación y sincronización |
+| 3 | Navegación propia sin animaciones | Funciona igual, pero sin transiciones | React Navigation si se necesitan |
+| 4 | Escáner con cámara | Se prueba en un teléfono; en el navegador o sin el módulo nativo queda la entrada manual. `expo-camera` es una dependencia nueva: un build de desarrollo propio hay que generarlo otra vez | — |
+| 5 | Fecha y hora al programar | Se eligen con chips, sin librería de calendario | Un selector nativo si hace falta |
+| 6 | Dígito de control del EAN-13 | No se valida; solo largo y dígitos (RN-42) | Validarlo cuando haya códigos reales |
+| 7 | Detector de movimiento | Solo informativo (RN-18) | Avisar «mantén el teléfono quieto» antes de la foto |
+| 8 | *Más información* en Inicio | La tarjeta no tiene acción: la guía no la define | Definirla o quitarla |
+| 9 | `CreateProfile.jsx` | No está conectada y tiene errores (falta importar `TextInput`, usa `result.cancelled`) | Eliminarla o corregirla |
+
+---
+
+## 12. Glosario
 
 | Término | Significado |
 |---|---|
 | **Ajuste** | Reemplazar el stock del sistema por la cantidad contada, después de que el administrador lo aprueba |
 | **Baja** | Restar del stock las unidades de un reporte de defecto aprobado |
-| **Conteo** | Proceso de contar físicamente los productos de una bodega dentro de una ventana horaria |
-| **Conteo ciego** | Conteo en el que el operador no ve la cantidad del sistema, para no influir en lo que cuenta |
+| **Conteo** | Contar físicamente los productos de una bodega dentro de una ventana horaria |
+| **Conteo ciego** | El operador no ve la cantidad del sistema, para no influir en lo que cuenta |
 | **Conteo cíclico** | Conteo de un grupo de productos seleccionados en lugar de toda la bodega |
 | **Cuadra** | Lo contado es igual a lo que marca el sistema |
-| **Discrepancia** | Porcentaje de diferencia entre lo contado y lo registrado en el sistema |
-| **EAN-13** | Estándar de código de barras de 13 dígitos que identifica un producto |
+| **Discrepancia** | Porcentaje de diferencia entre lo contado y lo registrado |
+| **EAN-13** | Código de barras de 13 dígitos que identifica un producto |
 | **Faltante** | Lo contado es menor que lo que marca el sistema |
 | **Reconteo** | Volver a contar productos puntuales por pedido del administrador |
 | **Sobrante** | Lo contado es mayor que lo que marca el sistema |
-| **Ubicación interna** | Lugar físico dentro de la bodega: pasillo, estante y nivel (`P2-E03-N1`) |
-| **Ventana horaria** | Hora de inicio y de fin en que se puede realizar un conteo |
+| **Ubicación interna** | Lugar dentro de la bodega: pasillo, estante y nivel (`P2-E03-N1`) |
+| **Ventana horaria** | Hora de inicio y de fin en que se puede hacer un conteo |

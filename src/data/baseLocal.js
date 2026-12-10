@@ -1,7 +1,9 @@
 import { openDatabaseAsync } from 'expo-sqlite';
+import { migrar } from './esquema.js';
 
 let apertura;
 
+// Una sola conexión para toda la app: `solicitudes` (práctica sin conexión) y las tablas de Inventrex
 export function abrirBaseLocal() {
     if (!apertura) {
         apertura = openDatabaseAsync('solicitudes.db').then(async (db) => {
@@ -12,13 +14,8 @@ export function abrirBaseLocal() {
                     descripcion TEXT NOT NULL,
                     sincronizado INTEGER NOT NULL DEFAULT 0
                 );
-                CREATE TABLE IF NOT EXISTS inventarios (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    nombre TEXT NOT NULL,
-                    categoria TEXT NOT NULL,
-                    creadoEn TEXT NOT NULL
-                );
             `);
+            await migrar(db, Date.now());
             return db;
         }).catch((error) => {
             apertura = undefined;

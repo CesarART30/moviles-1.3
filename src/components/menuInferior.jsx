@@ -1,16 +1,8 @@
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { colores, vidrioOscuro, textoAjustable } from '../theme';
 
-// Los emojis se reemplazaron por texto: sus colores rompían la paleta blanco / negro / rojo
-const opciones = [
-    { ruta: 'inicio', texto: 'Inicio' },
-    { ruta: 'inventario', texto: 'Inventario' },
-    { ruta: 'reporte', texto: 'Reportes' },
-    { ruta: 'gestion', texto: 'Gestión' },
-    { ruta: 'notificaciones', texto: 'Avisos' },
-];
-
-export default function MenuInferior({ pantallaActual, cambiarPantalla }) {
+// opciones: [{ ruta, texto }] según el rol (las define AppContext)
+export default function MenuInferior({ opciones, pantallaActual, cambiarPantalla }) {
     return (
         <View style={styles.menu}>
             {opciones.map((opcion) => {
@@ -21,7 +13,7 @@ export default function MenuInferior({ pantallaActual, cambiarPantalla }) {
                         style={[styles.boton, activo && styles.botonActivo]}
                         onPress={() => cambiarPantalla(opcion.ruta)}
                         accessibilityRole="button"
-                        accessibilityState={{ selected: activo }}
+                        aria-selected={activo}
                     >
                         <View style={[styles.punto, activo && styles.puntoActivo]} />
                         <Text style={[styles.texto, activo && styles.textoActivo]} {...textoAjustable}>{opcion.texto}</Text>

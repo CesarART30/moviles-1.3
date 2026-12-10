@@ -11,8 +11,7 @@ const CATEGORIA_PROVEEDOR = {
     Textil: 'tops',
     Suministros: 'kitchen-accessories',
 };
-// Mínimo de unidades de cada producto en la bodega: por debajo hay que reponer.
-// ponytail: umbral único para todas las bodegas; pasarlo a la bodega cuando ese dato exista.
+// Mínimo de unidades cuando el producto no trae el suyo (inventario.minimos[sku]): por debajo hay que reponer.
 const STOCK_MINIMO = 15;
 
 function fechaCorta(iso) {
@@ -79,10 +78,10 @@ export default function StockProveedor({ inventario }) {
     }
 
     // La necesidad sale del stock de la bodega; la solicitud se guarda en SQLite con lo que ofrece el proveedor
-    async function solicitarReposicion(producto, enBodega, faltan) {
+    async function solicitarReposicion(producto, enBodega, minimo, faltan) {
         const guardada = await agregarSolicitud(
             `Reposición ${producto.sku}`,
-            `${producto.title} (${inventario.nombre}): hay ${enBodega} unidades y el mínimo es ${STOCK_MINIMO}. Se piden ${faltan}; el proveedor tiene ${producto.stock} disponibles (actualizado el ${fechaCorta(producto.meta?.updatedAt)}).`
+            `${producto.title} (${inventario.nombre}): hay ${enBodega} unidades y el mínimo es ${minimo}. Se piden ${faltan}; el proveedor tiene ${producto.stock} disponibles (actualizado el ${fechaCorta(producto.meta?.updatedAt)}).`
         );
         if (guardada) setSolicitados((actuales) => [...actuales, producto.sku]);
     }
@@ -110,8 +109,9 @@ export default function StockProveedor({ inventario }) {
                 <>
                     {productos.map((producto) => {
                         const enBodega = inventario.stock?.[producto.sku];
+                        const minimo = inventario.minimos?.[producto.sku] ?? STOCK_MINIMO;
                         // ponytail: se repone hasta el mínimo; usar un stock máximo cuando la bodega lo defina
-                        const faltan = enBodega === undefined ? 0 : STOCK_MINIMO - enBodega;
+                        const faltan = enBodega === undefined ? 0 : minimo - enBodega;
                         const bajo = faltan > 0;
                         return (
                             <View key={producto.id} style={[styles.producto, bajo && styles.productoBajo]}>
@@ -120,7 +120,7 @@ export default function StockProveedor({ inventario }) {
                                 <Text style={styles.texto}>
                                     {enBodega === undefined
                                         ? 'Sin stock registrado en esta bodega'
-                                        : `En bodega: ${enBodega} · mínimo ${STOCK_MINIMO}`}
+                                        : `En bodega: ${enBodega} · mínimo ${minimo}`}
                                 </Text>
                                 <Text style={styles.texto}>
                                     Proveedor: {producto.stock} disponibles, actualizado el {fechaCorta(producto.meta?.updatedAt)}
@@ -134,7 +134,7 @@ export default function StockProveedor({ inventario }) {
                                         </Text>
                                         <Pressable
                                             style={[styles.boton, !dbLista && styles.deshabilitado]}
-                                            onPress={() => solicitarReposicion(producto, enBodega, faltan)}
+                                            onPress={() => solicitarReposicion(producto, enBodega, minimo, faltan)}
                                             disabled={!dbLista}
                                             accessibilityRole="button"
                                             accessibilityLabel={`Solicitar reposición de ${producto.title}`}

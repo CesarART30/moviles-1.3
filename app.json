@@ -23,6 +23,12 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Inventrex usa la cámara para leer códigos de barras."
+        }
+      ],
       "expo-notifications",
       "expo-sqlite"
     ],

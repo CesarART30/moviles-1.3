@@ -8,11 +8,14 @@ Este documento explica para qué sirve la app, cómo está organizada, cómo flu
 
 ## 1. Finalidad
 
-La app está pensada para el personal que hace conteos físicos de inventario en bodegas. En un conteo hay tres cosas que normalmente se pierden en papel: el tiempo disponible para terminar, las diferencias entre lo que hay físicamente y lo que dice el sistema (discrepancias), y los productos que aparecen dañados o vencidos durante el conteo. Inventrex reúne todo eso en el teléfono.
+La app es para el personal que hace conteos físicos de inventario en bodegas y para quien los supervisa. En un conteo hay tres cosas que normalmente se pierden en papel: el tiempo para terminar, las diferencias entre lo que hay y lo que dice el sistema (discrepancias) y los productos dañados o vencidos. Inventrex reúne todo eso en el teléfono.
 
-Con la app, el usuario inicia sesión, ve un resumen del día (quién está a cargo y en qué horario), revisa los inventarios de cada bodega con su porcentaje de discrepancia y el tiempo que le queda, reporta productos defectuosos adjuntando una foto como evidencia y consulta el estado de las revisiones que hacen los jefes de bodega.
+Hay **dos roles**:
 
-Hoy el proyecto es un **prototipo funcional de frontend**: las pantallas, la navegación y la lógica de formularios funcionan, pero los datos son de ejemplo y viven en memoria. No hay backend ni base de datos todavía.
+- **Operador:** ve su conteo del día, cuenta productos (con el escáner si quiere), asigna ubicaciones, reporta defectos con foto y consulta el estado de las revisiones.
+- **Administrador:** programa conteos, revisa y aprueba los ajustes (o pide un reconteo), aprueba o rechaza reportes y mantiene el catálogo, los usuarios y las bodegas.
+
+Hoy es un **prototipo completo de frontend con datos locales**: todo funciona de punta a punta y se guarda en una base SQLite dentro del teléfono. No hay servidor: lo que hace un usuario no se ve desde otro teléfono (ver sección 11).
 
 ---
 
@@ -20,217 +23,171 @@ Hoy el proyecto es un **prototipo funcional de frontend**: las pantallas, la nav
 
 | Tecnología | Versión | Para qué se usa |
 |---|---|---|
-| Expo | ~57.0 | Entorno de desarrollo, ejecución en Expo Go y empaquetado |
-| React Native | 0.86.3 | Componentes nativos (`View`, `Text`, `TextInput`, `Pressable`, `Image`, `ScrollView`, `FlatList`) |
-| React | 19.2.3 | Componentes funcionales y Hooks (`useState`) |
-| expo-image-picker | ~57.0 | Tomar fotos con la cámara o elegirlas de la galería |
-| expo-location | ~57.0 | Obtener la ubicación GPS al reportar un defecto |
-| expo-sensors | ~57.0 | Leer el acelerómetro para detectar movimientos bruscos |
-| react-native-web | ^0.21 | Permite abrir la app en el navegador (`npm run web`) |
-| StyleSheet | (React Native) | Estilos de cada pantalla |
+| Expo | ~57.0 | Entorno de desarrollo, ejecución y empaquetado |
+| React Native | 0.86.3 | Componentes nativos |
+| React | 19.2.3 | Componentes funcionales y Hooks |
+| expo-sqlite | ~57.0 | Base de datos local (`solicitudes.db`) |
+| expo-camera | ~57.0 | Leer códigos de barras (EAN-13, QR, Code 128) en el Escáner |
+| expo-image-picker | ~57.0 | Tomar fotos o elegirlas de la galería (reportes) |
+| expo-location | ~57.0 | Ubicación GPS del reporte |
+| expo-sensors | ~57.0 | Acelerómetro (detector de movimiento) |
+| expo-notifications, expo-device, expo-constants, expo-dev-client | ~57.0 | Práctica de avisos push y app de desarrollo |
+| react-native-web | ^0.21 | Abrir la app en el navegador (`npm run web`) |
 
-El lenguaje es JavaScript con JSX. No se usa TypeScript ni librerías de navegación.
+El lenguaje es JavaScript con JSX. No se usa TypeScript ni librerías de navegación: la pila de pantallas es propia (sección 5).
 
 ---
 
 ## 3. Estructura de carpetas
 
 ```
-primera-app-movil/
+inventrex/
 ├── index.js                  Punto de entrada: registra App en Expo
-├── App.js                    Componente raíz: login + navegación entre pantallas
-├── app.json                  Configuración de Expo (nombre, íconos, orientación)
-├── package.json              Dependencias y scripts
-├── docs/                     Documentación: README, este archivo, lógica de negocio y guía de Figma
-├── assets/                   Íconos y splash de la app
+├── App.js                    Raíz: abre la base, muestra Login o la pila de pantallas y el menú
+├── app.json · eas.json       Configuración de Expo y de los builds
+├── metro.config.js           Habilita SQLite en la versión web
+├── package.json              Dependencias y scripts (incluye `npm test`)
+├── docs/                     Documentación
+├── assets/                   Íconos y splash
 └── src/
-    ├── theme.js              Paleta de colores y estilos de vidrio compartidos
+    ├── theme.js              Paleta y estilos de vidrio
+    ├── context/
+    │   ├── AppContext.jsx    Sesión, pila de pantallas, alertas, avisos y sincronización
+    │   └── SolicitudesContext.jsx   Práctica «Solicitudes sin conexión»
+    ├── data/
+    │   ├── esquema.js        Tablas, versión y restablecer
+    │   ├── seed.js           Datos de ejemplo (se calculan desde la hora actual)
+    │   ├── baseLocal.js      Abre solicitudes.db con expo-sqlite
+    │   ├── repo.js           Todas las consultas y comandos
+    │   └── repo.test.js      Pruebas contra SQLite
+    ├── logica/
+    │   ├── inventario.js     Reglas puras (cálculos, horarios, ubicaciones, mapa)
+    │   └── inventario.test.js
     ├── components/
-    │   ├── fondo.jsx         Fondo con manchas de color detrás del vidrio
-    │   ├── menuInferior.jsx  Barra de navegación inferior flotante (4 opciones)
-    │   └── titulo.jsx        Encabezado reutilizable (título + subtítulo)
+    │   ├── ui.jsx            Piezas de interfaz (botones, tarjetas, hojas, alertas…)
+    │   ├── menuInferior.jsx · fondo.jsx · titulo.jsx
+    │   └── StockProveedor.jsx · FormularioSolicitud.jsx · ListaSolicitudes.jsx   (prácticas)
     └── screens/
-        ├── loginScreen.jsx     Inicio de sesión
-        ├── inicioScreen.jsx    Dashboard / resumen del día
-        ├── solicitudScreen.jsx Inventarios (componente InventarioScreen)
-        ├── reporteScreen.jsx   Reporte de productos defectuosos con foto
-        ├── perfilScreen.jsx    Gestión de revisiones (componente GestionScreen)
-        └── CreateProfile.jsx   Prototipo de perfil (no conectado)
+        ├── loginScreen.jsx · inicioScreen.jsx · solicitudScreen.jsx (Inventarios)
+        ├── conteoScreen.jsx · escanerScreen.jsx · mapaScreen.jsx
+        ├── reporteScreen.jsx · perfilScreen.jsx (Gestión)
+        ├── admin/            panel · conteos · programar · revision · reportes · productos · usuarios · bodegas
+        └── PublicacionesAPI · AutenticacionToken · NotificacionesPush   (prácticas) · CreateProfile (sin conectar)
 ```
 
-Ojo con los nombres: `solicitudScreen.jsx` contiene la pantalla de **Inventarios** y `perfilScreen.jsx` contiene la pantalla de **Gestión**. Los nombres de archivo vienen de una versión anterior del proyecto y no se renombraron.
+Ojo con los nombres: `solicitudScreen.jsx` contiene **Inventarios** y `perfilScreen.jsx` contiene **Gestión**. Vienen de una versión anterior y no se renombraron.
 
 ---
 
 ## 4. Cómo arranca la app
 
 ```
-index.js
- └─ registerRootComponent(App)
-     └─ App.js
-         ├─ usuarioAutenticado === false  →  <LoginScreen onLogin={...} />
-         └─ usuarioAutenticado === true
-             ├─ pantalla según pantallaActual:
-             │    'inicio'     →  <InicioScreen />      (por defecto)
-             │    'inventario' →  <InventarioScreen />  (solicitudScreen.jsx)
-             │    'reporte'    →  <ReporteScreen />     (reporteScreen.jsx, recibe los reportes)
-             │    'gestion'    →  <GestionScreen />     (perfilScreen.jsx)
-             ├─ <Fondo />         (manchas de color detrás de todo)
-             └─ <MenuInferior />  (flotante, siempre visible abajo)
+index.js ─▶ App.js
+             └─ SolicitudesProvider ─▶ AppProvider ─▶ Raiz
+                                                        ├─ sin base lista:   «Abriendo la base de datos…» (o el error si falla)
+                                                        ├─ sin usuario:      Login
+                                                        └─ con usuario:      pila de pantallas + menú inferior
 ```
 
-`index.js` solo registra el componente `App` para que Expo lo ejecute. Todo lo demás se decide en `App.js` con dos estados:
-
-| Estado | Valor inicial | Qué controla |
-|---|---|---|
-| `usuarioAutenticado` | `false` | Si se muestra el login o la app completa |
-| `pantallaActual` | `'inicio'` | Qué pantalla se dibuja encima del menú |
-| `reportes` | 2 reportes de ejemplo | Lista de reportes de defectos; vive aquí para no perderse al cambiar de pantalla |
+1. `AppProvider` abre `solicitudes.db`, crea las tablas con los datos de ejemplo la primera vez y **cierra los conteos que vencieron** mientras la app estaba cerrada (RN-64).
+2. Con la base lista, `Raiz` muestra el Login o la pila de pantallas del rol.
+3. El estado que comparten todas las pantallas (`db`, `usuario`, `pila`, `version`, alertas y avisos) vive en `AppContext.jsx`.
 
 ---
 
-## 5. Lógica de navegación
+## 5. Navegación
 
-La app **no usa React Navigation ni Expo Router**. La navegación se resuelve con *renderizado condicional*: `App.js` guarda el nombre de la pantalla actual en un estado y, con un `if / else if`, decide qué componente dibujar.
+La app **no usa React Navigation**. `AppContext` guarda una **pila de pantallas** y `App.js` dibuja todas las de la pila; solo se ve la de arriba y las de abajo se quedan montadas pero ocultas (conservan lo que se escribió).
 
-Los componentes hijos no cambian de pantalla por su cuenta; **avisan al padre** mediante funciones que reciben por props. A esto se le llama *levantar el estado* (lifting state up):
+| Función | Qué hace |
+|---|---|
+| `ir(clave, params)` | Abre una pantalla encima (con su botón ← y sin menú) |
+| `volver(retorno)` | Cierra la de arriba; `retorno` le entrega un dato a la de abajo (así el Escáner devuelve el código leído) |
+| `pestana(clave)` | Cambia de pestaña: reemplaza toda la pila |
 
-- `LoginScreen` recibe `onLogin`. Cuando las credenciales son correctas, llama a `onLogin()` y `App` cambia `usuarioAutenticado` a `true`.
-- `MenuInferior` recibe `cambiarPantalla` (que es `setPantallaActual`) y `pantallaActual`. Cada botón llama a `cambiarPantalla('inventario')`, `cambiarPantalla('reporte')`, etc., y usa `pantallaActual` para resaltar el botón activo con el patrón `[styles.boton, activo && styles.botonActivo]`.
+El menú inferior solo aparece en las pestañas y va **dentro** de la pantalla de arriba, así las hojas (que se abren desde abajo) quedan por encima de él. El botón *atrás* de Android hace `volver()` y, desde una pestaña, lleva a la pantalla de inicio del rol.
 
-| Opción del menú | Ruta que envía | Pantalla |
-|---|---|---|
-| Inicio | `'inicio'` | Inicio |
-| Inventario | `'inventario'` | Inventarios |
-| Reportes | `'reporte'` | Reportar defecto |
-| Gestión | `'gestion'` | Gestión |
+| Rol | Pestañas |
+|---|---|
+| Operador | Inicio · Inventario · Reportes · Gestión |
+| Administrador | Panel · Conteos · Aprobar · Más |
 
-Este enfoque es simple y fácil de seguir, pero tiene límites: no hay historial (el botón *atrás* de Android cierra la app), no hay animaciones de transición y no se pueden pasar parámetros entre pantallas. Por eso, por ejemplo, "Ver detalles" en una tarjeta de inventario todavía no puede abrir el detalle de esa bodega. Cuando el proyecto lo necesite, el siguiente paso natural es migrar a React Navigation o Expo Router.
-
-Otro efecto importante: como solo se dibuja **una** pantalla a la vez, al cambiar de pestaña la pantalla anterior se *desmonta* y su estado (`useState`) se pierde. Por eso la lista de reportes se guarda en `App.js` y se pasa a `ReporteScreen` por props: `App` nunca se desmonta, así que los reportes sobreviven al cambio de pestaña. Lo que sí se pierde es un formulario a medio llenar.
+Los datos se leen con `useDatos(consulta)`: la pantalla vuelve a consultar sola cuando algo cambia (`version`). Los cronómetros usan `useAhora` y `useRestante`.
 
 ---
 
 ## 6. Pantallas
 
-### 6.1 Login — `loginScreen.jsx`
+### 6.1 Operador
 
-Es la primera pantalla. Muestra el nombre **Inventrex**, un lema, los campos de correo y contraseña y el botón *Iniciar Sesión*.
-
-Guarda en estado lo que escribe el usuario (`correo`, `clave`). Al presionar el botón, `iniciarSesion()` primero verifica que ningún campo esté vacío y después compara contra credenciales de prueba escritas en el código:
-
-```
-Correo:     estudiante@uleam.edu.ec
-Contraseña: 123456
-```
-
-Si coinciden, llama a `onLogin()` y la app pasa a la pantalla de Inicio; si no, muestra un aviso. La autenticación es solo local, de demostración.
-
-### 6.2 Inicio — `inicioScreen.jsx`
-
-Es el dashboard que aparece después del login. Arriba tiene el título, un subtítulo y un botón circular negro con las iniciales *JP* (todavía sin acción). Debajo hay una cuadrícula de 2×2 con tres métricas —inventarios seguidos (2), normales (3) y concretados (4)— y una tarjeta oscura de *Más información* con un botón rojo. Al final, la sección **Información Hoy** muestra quién está a cargo (Pacheco Chalen Jose David) y la ventana horaria del día (8:00 AM – 2:00 PM).
-
-No tiene estado ni lógica: todos los datos son fijos. Su propósito es darle al usuario el contexto del día antes de empezar a contar.
-
-### 6.3 Inventarios — `solicitudScreen.jsx` (componente `InventarioScreen`)
-
-Es la pantalla central del trabajo de conteo y tiene tres bloques.
-
-El **cronómetro compacto**, en una tarjeta de vidrio oscuro, muestra el tiempo disponible (2h 15m) con una barra de progreso roja. El ancho de la barra se calcula sobre una jornada de 8 horas:
-
-```js
-porcentajeTiempo = (horas * 60 + minutos) / (8 * 60) * 100   // 135 / 480 ≈ 28 %
-```
-
-Debajo está el botón **+ Crear Inventario** (todavía sin acción) y, por último, una **cuadrícula de 2 columnas** con una tarjeta por bodega (Bodega A, Bodega B, Almacén C, Oficina D). Cada tarjeta muestra el nombre, la fecha, el porcentaje de discrepancia con su barra, los productos contados, la categoría y el enlace *Ver detalles →*.
-
-El color de la barra de discrepancia lo decide `getDiscrepancyColor(valor)`:
-
-| Discrepancia | Color | Significado |
+| Pantalla | Archivo | Qué hace |
 |---|---|---|
-| menor a 10 % | negro `#0a0a0a` | Conteo aceptable |
-| de 10 % a 19 % | rojo claro `#f87171` | Requiere revisión |
-| 20 % o más | rojo `#dc2626` | Diferencia crítica |
+| **Login** | `loginScreen.jsx` | Correo y contraseña; el rol del usuario decide a dónde entra |
+| **Inicio** | `inicioScreen.jsx` | Contadores de inventarios (seguidos, normales, concretados), quién está a cargo hoy y su ventana horaria, perfil con cierre de sesión y acceso a las prácticas de la materia |
+| **Inventarios** | `solicitudScreen.jsx` | Tiempo disponible, botón del conteo (continuar, iniciar o esperar), *Escanear código* y una tarjeta por bodega con su discrepancia |
+| **Conteo** | `conteoScreen.jsx` | Buscar o escanear un producto, ingresar lo contado y la observación, resumen en vivo, reportar defecto, finalizar y consultar el stock del proveedor. Muestra el modo ciego y los reconteos |
+| **Escáner** | `escanerScreen.jsx` | Lee el código del producto y asigna su ubicación (pasillo, estante y nivel). También sirve para buscar un producto desde el Conteo |
+| **Mapa** | `mapaScreen.jsx` | Plano de la bodega con el estado de cada estante |
+| **Reportar defecto** | `reporteScreen.jsx` | Formulario con producto, tipo, unidades, descripción, foto y ubicación GPS, y la lista de sus reportes |
+| **Gestión** | `perfilScreen.jsx` | Una revisión por bodega con su jefe, observaciones y acceso al mapa |
 
-Los inventarios están en un arreglo dentro de `useState` y se dibujan con `.map()`. La pantalla también define una función `obtenerUbicacion` que todavía no está conectada a ningún botón (ver sección 11).
+### 6.2 Administrador (`src/screens/admin/`)
 
-### 6.4 Reportar defecto — `reporteScreen.jsx` (componente `ReporteScreen`)
+| Pantalla | Archivo | Qué hace |
+|---|---|---|
+| **Panel** | `panel.jsx` | Conteos en curso y por revisar, reportes por aprobar, discrepancia promedio, bodegas que requieren atención y actividad reciente |
+| **Más** | `panel.jsx` | Entradas a Productos, Usuarios, Bodegas y Mapa, cierre de sesión y *Restablecer datos de ejemplo* |
+| **Conteos** | `conteos.jsx` | Lista de conteos con filtro por estado |
+| **Programar** | `programar.jsx` | Crea, edita o cancela un conteo: bodega, responsable, fecha, horario, alcance y conteo ciego |
+| **Revisión** | `revision.jsx` | Compara sistema contra contado; aprueba el ajuste o solicita un reconteo; muestra los reportes de ese conteo |
+| **Aprobar** y **Detalle de reporte** | `reportes.jsx` | Filtra reportes (por aprobar, aprobados, rechazados) y los aprueba o rechaza con motivo |
+| **Productos** y su formulario | `productos.jsx` | Catálogo con alta, edición, activar y desactivar |
+| **Usuarios** y su formulario | `usuarios.jsx` | Alta con contraseña temporal, edición, activar y desactivar |
+| **Bodegas** y su formulario | `bodegas.jsx` | Alta y distribución de pasillos, estantes y niveles, con vista previa |
 
-Permite registrar un producto del inventario que está dañado, vencido o incompleto, con una foto como evidencia. El formulario sigue este orden:
+### 6.3 Prácticas de la materia
 
-1. **Producto**: se elige de una lista de chips (Monitor LED 24", Camiseta algodón, Caja de cereal, Resma de papel), cada uno con su código y bodega.
-2. **Tipo de defecto**: Dañado, Vencido, Incompleto u Otro.
-3. **Descripción**: texto libre de varias líneas.
-4. **Evidencia fotográfica**: botones *Tomar foto* y *Galería*, con vista previa y opción de quitar la imagen.
-5. **Enviar reporte**.
+Se abren desde Inicio y llevan «← Inicio» en lugar del menú: **Consulta externa** (API pública de publicaciones), **Autenticación por token**, **Solicitudes sin conexión** (guardadas en SQLite) y **Avisos** (notificaciones push; solo en la app de desarrollo, no en Expo Go).
 
-Las dos funciones de foto siguen el mismo patrón con `try / catch`: piden permiso (`requestCameraPermissionsAsync` o `requestMediaLibraryPermissionsAsync`); si se niega, avisan y salen; si se concede, abren la cámara o la galería (`launchCameraAsync` / `launchImageLibraryAsync`) con recorte 4:3 y calidad 0.8; y si el usuario no cancela, guardan la URI de la imagen en el estado `imagen`.
+El **stock del proveedor** que aparece en el Conteo usa la API de demostración DummyJSON y guarda las solicitudes de reposición en la tabla `solicitudes`. No cambia el stock del sistema.
 
-`enviarReporte()` valida dos cosas: que estén elegidos el producto y el tipo y que haya descripción, y que exista una foto. Si todo está bien, crea un objeto como este:
+### 6.4 CreateProfile — `CreateProfile.jsx` (sin conectar)
 
-```js
-{
-  id: 1739999999999,          // Date.now()
-  codigo: "REP-003",          // correlativo según la cantidad de reportes
-  producto: "Caja de cereal",
-  tipo: "Vencido",
-  descripcion: "Lote con fecha de caducidad pasada.",
-  imagen: "file:///.../foto.jpg",
-  fecha: "15/10/2026",
-  estado: "En revisión",
-}
-```
-
-Lo agrega al inicio de la lista, limpia el formulario y confirma el envío. Debajo del formulario, **Reportes enviados** muestra cada reporte en una tarjeta con su código, un badge de estado (Aprobado en negro, En revisión en rojo, cualquier otro en gris), el producto, el tipo, la descripción, la miniatura de la foto y la fecha.
-
-| Estado | Contenido |
-|---|---|
-| `productoSeleccionado` | Objeto del producto elegido o `null` |
-| `tipoDefecto` | Texto del tipo elegido |
-| `descripcion` | Texto del campo de descripción |
-| `imagen` | URI de la foto o `null` |
-| `reportes` / `setReportes` | Llegan por props desde `App.js` (la lista empieza con 2 de ejemplo) |
-
-La pantalla tiene además dos funciones con sensores:
-
-- **Obtener ubicación** pide permiso de ubicación y, con `expo-location`, muestra la latitud, la longitud y la precisión aproximada. Por ahora esa ubicación no se guarda en el reporte.
-- **Detector de movimiento** lee el acelerómetro cada 500 ms con `expo-sensors` y muestra *Movimiento detectado* cuando la aceleración cambia más de 0,35 g entre dos lecturas. En el navegador no está disponible.
-
-Su lógica está detallada en `LOGICA_DE_NEGOCIO.md` (reglas RN-17 y RN-18).
-
-Los reportes viven en `App.js`, así que **se conservan al cambiar de pestaña**, pero todavía se pierden al recargar la app. Para guardarlos de forma permanente haría falta AsyncStorage o un backend.
-
-### 6.5 Gestión — `perfilScreen.jsx` (componente `GestionScreen`)
-
-Se abre con la opción *Gestión* del menú. Es la vista de supervisión: muestra las revisiones de inventario hechas en cada bodega.
-
-Arriba tiene el botón negro **Ver todas las bodegas** y, debajo, una lista (`FlatList` con `scrollEnabled={false}` dentro de un `ScrollView`) con una tarjeta por inventario gestionado. Cada tarjeta indica el nombre y la fecha, un badge de estado (**Revisado** en negro o **Pendiente** en rojo, según `getEstadoEstilo`), el jefe de bodega responsable, las observaciones de la revisión y el botón **Ver ubicación en mapa →**. Los botones todavía no tienen acción y los datos son de ejemplo.
-
-### 6.6 CreateProfile — `CreateProfile.jsx` (no conectada)
-
-Es un prototipo para crear el perfil del usuario con nombre, descripción y foto. **No está importado en `App.js`**, así que no se puede abrir desde la app. Además tiene errores que impedirían usarlo: no importa `TextInput`, usa `result.cancelled` y `result.uri` (en la versión actual de expo-image-picker son `result.canceled` y `result.assets[0].uri`) y referencia estilos que no existen (`form`, `input`, `boton`, `textBoton`).
+Prototipo de perfil que no está importado en `App.js`. Tiene errores que impedirían usarlo (falta importar `TextInput`, usa `result.cancelled` y `result.uri`).
 
 ---
 
 ## 7. Componentes reutilizables
 
-| Componente | Props | Uso |
+| Componente | Archivo | Uso |
 |---|---|---|
-| `MenuInferior` | `pantallaActual`, `cambiarPantalla` | Barra flotante de navegación; marca la opción activa con un punto rojo |
-| `Titulo` | `texto`, `subtitulo` (opcional) | Encabezado de pantalla; el subtítulo solo aparece si se pasa. Lo usa `ReporteScreen` |
-| `Fondo` | — | Capa detrás de todas las pantallas con manchas de color difuminadas que se ven a través del vidrio |
+| `Pantalla`, `Titulo`, `BotonVolver` | `ui.jsx`, `titulo.jsx` | Estructura de cada pantalla (con o sin menú) y su encabezado |
+| `Tarjeta`, `ResumenConteo`, `Insignia`, `Barra`, `Estante` | `ui.jsx` | Contenedores de vidrio, resumen oscuro de un conteo, badges de estado, barras de progreso y estantes del mapa |
+| `Boton`, `Chip`, `Chips`, `Segmentado`, `Stepper`, `Interruptor`, `Casilla` | `ui.jsx` | Controles |
+| `Campo`, `CampoSelector`, `CampoLectura` | `ui.jsx` | Entradas de texto, selectores y datos de solo lectura |
+| `FilaLista`, `EstadoVacio`, `Avatar`, `Divisor`, `Eyebrow` | `ui.jsx` | Listas, estados vacíos, iniciales del usuario y rótulos |
+| `Hoja`, `AlertaVista`, `AvisoVista` | `ui.jsx` | Capas flotantes: hoja inferior, alerta o confirmación y aviso breve |
+| `MenuInferior` | `menuInferior.jsx` | Barra de navegación del rol |
+| `Fondo` | `fondo.jsx` | Manchas de color detrás del vidrio |
 
-Las demás pantallas dibujan su propio encabezado con estilos `titulo` y `subtitulo`, en lugar de usar `Titulo`.
-
-`src/theme.js` no es un componente: exporta `colores` (la paleta) y los estilos base `vidrio` y `vidrioOscuro`, que cada pantalla reutiliza con `...vidrio` dentro de su `StyleSheet`.
+Las capas flotantes son vistas normales y no el `Modal` de React Native: así dos capas a la vez (la hoja del escáner y una alerta encima) se ven igual en iOS, Android y web.
 
 ---
 
 ## 8. Manejo de datos
 
-Todos los datos son de ejemplo y se definen con `useState` dentro de cada pantalla. No hay backend, base de datos ni almacenamiento local, por lo que cualquier cambio desaparece al recargar. Los reportes son una excepción parcial: viven en `App.js` y por eso sobreviven al cambio de pestaña.
+Todo se guarda en SQLite (`solicitudes.db`), con una sola conexión para toda la app.
 
-Además, las pantallas no comparten datos entre sí: los productos de *Reportar defecto* no están conectados con los inventarios de la pantalla *Inventarios*, ni los reportes aparecen en *Gestión*. Unificar esa información (un único listado de productos y bodegas, por ejemplo en `App.js` o en un backend) es lo que convertiría el prototipo en un sistema conectado.
+| Archivo | Responsabilidad |
+|---|---|
+| `esquema.js` | Define las tablas y la versión (`PRAGMA user_version`). Si la versión es menor, borra y vuelve a sembrar los datos del negocio |
+| `seed.js` | Datos de ejemplo: usuarios, 4 bodegas, 54 productos, 6 conteos y 2 reportes. Las fechas salen de «ahora», así la demo siempre tiene un conteo en curso |
+| `repo.js` | Consultas y comandos. Cada comando devuelve `{ ok: true }` o `{ ok: false, titulo, mensaje }` con el texto exacto de la alerta |
+| `inventario.js` | Reglas puras sin base de datos |
+
+Las escrituras van en cola, de una en una, y las que tocan varias tablas van en una transacción. Las reglas se prueban con `npm test` (17 pruebas: las puras y las de SQLite en memoria con `node:sqlite`).
+
+Todas las pantallas leen de la misma base, por eso un cambio se ve en todas: un conteo finalizado aparece en el Panel, un reporte aprobado baja el stock del catálogo y una ubicación asignada pinta el mapa.
 
 ---
 
@@ -242,15 +199,13 @@ La interfaz sigue la regla **60-30-10** con tres colores, blanco, negro y rojo, 
 |---|---|---|
 | 60 % | Blanco (`#ffffff`, fondo `#f4f4f5`) | Fondo de la app, tarjetas de vidrio y campos de texto |
 | 30 % | Negro (`#0a0a0a`) y sus grises (`#3f3f46`, `#71717a`, `#e4e4e7`) | Texto, menú inferior, cronómetro, chips seleccionados, botones secundarios y badges *Aprobado* / *Revisado* |
-| 10 % | Rojo (`#dc2626`, con `#f87171` y rojo al 10 % como variantes) | Botones de acción principal (*Iniciar Sesión*, *Crear Inventario*, *Enviar reporte*), opción activa del menú, progreso del cronómetro, discrepancias altas y estados *En revisión* / *Pendiente* |
+| 10 % | Rojo (`#dc2626`, con `#f87171` y rojo al 10 % como variantes) | Botón de acción principal, opción activa del menú, discrepancias altas y estados *En revisión* / *Pendiente* |
 
-El rojo se reserva para lo que pide acción o atención; por eso botones como *Ver todas las bodegas* o *Tomar foto* son negros.
+El rojo se reserva para lo que pide acción o atención. La app **no usa emojis ni íconos**: solo texto, flechas (← →), símbolos simples (✕ ✓ + − ▾ •) y las iniciales del usuario.
 
-El efecto de vidrio sale de `src/theme.js` y `src/components/fondo.jsx`. Las tarjetas son blanco semitransparente (`rgba(255, 255, 255, 0.55)`) con un borde blanco de 1 px y una sombra muy suave. El cronómetro y la tarjeta *Más información* usan una variante oscura (`rgba(10, 10, 10, 0.88)`). Detrás de todo hay un fondo con manchas rojas y grises difuminadas que se ven a través de las tarjetas.
+El efecto de vidrio sale de `src/theme.js` y `src/components/fondo.jsx`. Las tarjetas son blanco semitransparente con un borde blanco de 1 px y una sombra suave; el cronómetro, el resumen de conteo y la tarjeta *Más información* usan una variante oscura. React Native no tiene desenfoque de fondo nativo, así que cada mancha se dibuja con siete círculos concéntricos de baja opacidad.
 
-React Native no tiene desenfoque de fondo nativo (*backdrop blur*), así que cada mancha se dibuja con siete círculos concéntricos de baja opacidad que simulan un degradado radial. Por la misma razón, el menú inferior es negro opaco: con transparencia, el texto que pasaba por debajo se veía a través.
-
-Las tarjetas usan radio de borde de 20, los chips y campos de 14 y los botones de 14 a 16. Los emojis se reemplazaron por texto (y por las iniciales *JP* en el perfil) porque sus colores rompían la paleta. Los botones principales se encogen levemente al presionarlos (`transform: [{ scale: 0.98 }]`).
+Los títulos largos se encogen en el teléfono (`adjustsFontSizeToFit`); en la versión web se cortan con puntos suspensivos.
 
 ---
 
@@ -258,10 +213,25 @@ Las tarjetas usan radio de borde de 20, los chips y campos de 14 y los botones d
 
 ```bash
 npm install
-npx expo start -c
+npx expo start -c        # Expo Go o app de desarrollo
+npm run web              # navegador (SQLite funciona gracias a metro.config.js)
+npm test                 # reglas y base de datos
 ```
 
-Escanea el código QR con **Expo Go** en el teléfono e inicia sesión con `estudiante@uleam.edu.ec` / `123456`. La cámara y los avisos (`Alert`) funcionan mejor en un teléfono físico. También se puede abrir en el navegador con `npm run web`, pero ahí `Alert.alert` no muestra nada y la cámara depende del navegador.
+Cuentas de ejemplo:
+
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Operador | `estudiante@uleam.edu.ec` | `123456` |
+| Administrador | `admin@uleam.edu.ec` | `admin123` |
+
+Más cuentas de operador están en `seed.js`. Para volver al estado inicial: *Más → Restablecer datos de ejemplo* (administrador).
+
+Notas:
+
+- La cámara, la ubicación y el acelerómetro se prueban en un teléfono físico. En el navegador el escáner queda con la entrada manual y el acelerómetro no está disponible.
+- `expo-camera` es una dependencia nueva: la app de desarrollo (APK de EAS) hay que generarla otra vez para que traiga el módulo. Sin él, el Escáner sigue funcionando con *Ingresar código*.
+- En el navegador, `Alert.alert` no muestra nada; por eso la app usa sus propias alertas.
 
 ---
 
@@ -269,17 +239,15 @@ Escanea el código QR con **Expo Go** en el teléfono e inicia sesión con `estu
 
 | Elemento | Situación |
 |---|---|
-| Login, navegación y las 4 pantallas principales | Funcionando con datos de ejemplo y el diseño glassmorphism |
-| Reporte de defectos con foto | Funcionando; los reportes se conservan al cambiar de pestaña, pero no al recargar |
-| *Crear Inventario*, *Ver detalles*, *Más información*, perfil de Inicio, *Ver ubicación en mapa*, *Ver todas las bodegas* | Botones visibles sin acción todavía |
-| Ubicación GPS del reporte | Se muestra, pero no se guarda en el reporte ni se limpia al enviar |
-| `obtenerUbicacion` en `solicitudScreen.jsx` | Sin conectar y con errores: usa `PermissionStatus.status` (no definido), no importa `Alert` y no corta con `return` si se niega el permiso |
-| Jornada del cronómetro | Inicio indica una ventana de 6 h (8:00 AM – 2:00 PM), pero el cronómetro calcula sobre 8 h |
-| `CreateProfile.jsx` | No conectada y con errores (ver 6.6) |
+| Pantallas del operador y del administrador | Funcionando, con datos en SQLite |
+| Reglas de negocio `RN-01` a `RN-66` | Implementadas, con pruebas para las que tocan datos y horarios |
+| Escáner con cámara, GPS y acelerómetro | Escritos; falta probarlos en un teléfono |
+| Servidor y sincronización entre teléfonos | No existe: cada teléfono tiene su propia base |
+| Contraseñas | Se guardan en texto plano (límite del prototipo) |
+| *Más información* en Inicio | Tarjeta sin acción: la guía no la define |
+| `CreateProfile.jsx` | No conectada y con errores |
 | Nombres de archivo que no coinciden con la pantalla | `solicitudScreen` → Inventarios, `perfilScreen` → Gestión |
 
-Ya resueltos: el `<strong>` del login, que fallaba en Android/iOS, ahora es un `<Text>` anidado; los avisos del login usan `Alert.alert` para mostrar título y mensaje; y se quitaron los estados e imports sin uso de `solicitudScreen.jsx`.
+El detalle de los límites está en `LOGICA_DE_NEGOCIO.md` (sección 11.2) y la auditoría de huecos que dio origen a las reglas `RN-46` a `RN-66`, en la sección 9.
 
-El detalle de estas brechas, con su impacto y la recomendación para cada una, está en `LOGICA_DE_NEGOCIO.md` (sección 10.2).
-
-Los siguientes pasos naturales para el proyecto son persistir los datos (AsyncStorage o un backend como Firebase o Supabase), unificar productos, inventarios y reportes en una sola fuente de datos, migrar la navegación a React Navigation para tener historial y pantallas de detalle, y dar acción a los botones pendientes, empezando por *Ver detalles* y *Crear Inventario*.
+Siguientes pasos naturales: un backend con autenticación (contraseñas cifradas y datos compartidos), probar el escáner en un teléfono y migrar la navegación a React Navigation si hacen falta transiciones.
