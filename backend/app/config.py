@@ -31,4 +31,9 @@ class Ajustes(BaseSettings):
 
 @lru_cache
 def ajustes() -> Ajustes:
-    return Ajustes()
+    cfg = Ajustes()
+    # Render (y otros proveedores) entregan DATABASE_URL como "postgresql://"; SQLAlchemy
+    # async necesita el driver asyncpg explícito en el esquema.
+    if cfg.database_url.startswith("postgresql://"):
+        cfg.database_url = "postgresql+asyncpg://" + cfg.database_url.removeprefix("postgresql://")
+    return cfg
