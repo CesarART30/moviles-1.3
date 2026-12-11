@@ -1,0 +1,44 @@
+✔ CP-01 · guarda una solicitud válida y la deja primera en la lista (6.203377ms)
+✔ CP-02 · rechaza campos vacíos, avisa al usuario y no toca la base (0.621591ms)
+✔ CP-03 · rechaza entradas de solo espacios (no son datos válidos) (0.540645ms)
+✔ CP-04 · recorta espacios sobrantes antes de guardar (0.638035ms)
+✔ CP-05 · acumula varias solicitudes en orden inverso de ingreso (0.593723ms)
+✔ CP-06 · sin base abierta no guarda y devuelve false (0.229218ms)
+✔ CP-07 · si SQLite falla, avisa el error y no altera la lista (0.292988ms)
+✖ CP-08 · src/components/FormularioSolicitud.jsx no referencia identificadores sin importar (67.770139ms)
+✔ CP-08 · src/components/ListaSolicitudes.jsx no referencia identificadores sin importar (7.715948ms)
+✔ CP-08 · src/context/SolicitudesContext.jsx no referencia identificadores sin importar (6.519516ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 9
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 320.007358
+
+✖ failing tests:
+
+test at informe/pruebas/importaciones.test.mjs:54:5
+✖ CP-08 · src/components/FormularioSolicitud.jsx no referencia identificadores sin importar (67.770139ms)
+  AssertionError [ERR_ASSERTION]: identificadores usados pero nunca importados ni declarados: useSolicitudes
+  + actual - expected
+  
+  + [
+  +   'useSolicitudes'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file:///home/marcodev/Projects/inventrex/moviles-1.3/informe/pruebas/importaciones.test.mjs:56:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1397:25)
+      at Test.start (node:internal/test_runner/test:1257:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'useSolicitudes' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+exit=1

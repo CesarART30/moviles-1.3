@@ -15,7 +15,7 @@ Hay **dos roles**:
 - **Operador:** ve su conteo del día, cuenta productos (con el escáner si quiere), asigna ubicaciones, reporta defectos con foto y consulta el estado de las revisiones.
 - **Administrador:** programa conteos, revisa y aprueba los ajustes (o pide un reconteo), aprueba o rechaza reportes y mantiene el catálogo, los usuarios y las bodegas.
 
-Hoy es un **prototipo completo de frontend con datos locales**: todo funciona de punta a punta y se guarda en una base SQLite dentro del teléfono. No hay servidor: lo que hace un usuario no se ve desde otro teléfono (ver sección 11).
+La app tiene **dos partes**: las pantallas en React Native y un **backend en Python** (FastAPI + PostgreSQL) que guarda los datos y decide las reglas. Como los datos están en el servidor, lo que hace un usuario **sí se ve desde otro teléfono**. El backend está en [`../backend/`](../backend/README.md).
 
 ---
 
@@ -26,7 +26,7 @@ Hoy es un **prototipo completo de frontend con datos locales**: todo funciona de
 | Expo | ~57.0 | Entorno de desarrollo, ejecución y empaquetado |
 | React Native | 0.86.3 | Componentes nativos |
 | React | 19.2.3 | Componentes funcionales y Hooks |
-| expo-sqlite | ~57.0 | Base de datos local (`solicitudes.db`) |
+| expo-sqlite | ~57.0 | Base local, solo para la práctica «Solicitudes sin conexión» |
 | expo-camera | ~57.0 | Leer códigos de barras (EAN-13, QR, Code 128) en el Escáner |
 | expo-image-picker | ~57.0 | Tomar fotos o elegirlas de la galería (reportes) |
 | expo-location | ~57.0 | Ubicación GPS del reporte |
@@ -34,46 +34,66 @@ Hoy es un **prototipo completo de frontend con datos locales**: todo funciona de
 | expo-notifications, expo-device, expo-constants, expo-dev-client | ~57.0 | Práctica de avisos push y app de desarrollo |
 | react-native-web | ^0.21 | Abrir la app en el navegador (`npm run web`) |
 
-El lenguaje es JavaScript con JSX. No se usa TypeScript ni librerías de navegación: la pila de pantallas es propia (sección 5).
+Del lado del servidor (`backend/`):
+
+| Tecnología | Para qué se usa |
+|---|---|
+| Python 3.11+ con FastAPI | La API REST, con documentación automática en `/docs` |
+| PostgreSQL 16 | Los datos del negocio |
+| SQLAlchemy (async) + asyncpg | Las consultas |
+| bcrypt y PyJWT | Contraseñas con hash y sesión con token |
+| Docker Compose | Levantar base y API con un comando |
+| pytest | Las 44 pruebas del servidor |
+
+El lenguaje de la app es JavaScript con JSX. No se usa TypeScript ni librerías de navegación: la pila de pantallas es propia (sección 5).
 
 ---
 
 ## 3. Estructura de carpetas
 
+El proyecto tiene **dos mitades independientes**, cada una con sus dependencias y sus pruebas:
+
 ```
 inventrex/
-├── index.js                  Punto de entrada: registra App en Expo
-├── App.js                    Raíz: abre la base, muestra Login o la pila de pantallas y el menú
-├── app.json · eas.json       Configuración de Expo y de los builds
-├── metro.config.js           Habilita SQLite en la versión web
-├── package.json              Dependencias y scripts (incluye `npm test`)
-├── docs/                     Documentación
-├── assets/                   Íconos y splash
-└── src/
-    ├── theme.js              Paleta y estilos de vidrio
-    ├── context/
-    │   ├── AppContext.jsx    Sesión, pila de pantallas, alertas, avisos y sincronización
-    │   └── SolicitudesContext.jsx   Práctica «Solicitudes sin conexión»
-    ├── data/
-    │   ├── esquema.js        Tablas, versión y restablecer
-    │   ├── seed.js           Datos de ejemplo (se calculan desde la hora actual)
-    │   ├── baseLocal.js      Abre solicitudes.db con expo-sqlite
-    │   ├── repo.js           Todas las consultas y comandos
-    │   └── repo.test.js      Pruebas contra SQLite
-    ├── logica/
-    │   ├── inventario.js     Reglas puras (cálculos, horarios, ubicaciones, mapa)
-    │   └── inventario.test.js
-    ├── components/
-    │   ├── ui.jsx            Piezas de interfaz (botones, tarjetas, hojas, alertas…)
-    │   ├── menuInferior.jsx · fondo.jsx · titulo.jsx
-    │   └── StockProveedor.jsx · FormularioSolicitud.jsx · ListaSolicitudes.jsx   (prácticas)
-    └── screens/
-        ├── loginScreen.jsx · inicioScreen.jsx · solicitudScreen.jsx (Inventarios)
-        ├── conteoScreen.jsx · escanerScreen.jsx · mapaScreen.jsx
-        ├── reporteScreen.jsx · perfilScreen.jsx (Gestión)
-        ├── admin/            panel · conteos · programar · revision · reportes · productos · usuarios · bodegas
-        └── PublicacionesAPI · AutenticacionToken · NotificacionesPush   (prácticas) · CreateProfile (sin conectar)
+├── docs/                     Documentación de todo el sistema (esta carpeta)
+├── backend/                  El servidor en Python (ver backend/README.md)
+├── practica-api-laravel/     Práctica aparte: API en Laravel + su propia app de Expo
+└── frontend/                 La app de Expo
+    ├── index.js              Punto de entrada: registra App en Expo
+    ├── App.js                Raíz: muestra Login o la pila de pantallas y el menú
+    ├── app.json · eas.json   Configuración de Expo y de los builds
+    ├── metro.config.js       Habilita SQLite en la versión web
+    ├── package.json          Dependencias y scripts (incluye `npm test`)
+    ├── assets/               Íconos y splash
+    ├── informe/              Informe de pruebas de «Solicitudes sin conexión» y sus pruebas
+    ├── entregable/ · taller/ · Claude outputs/   Entregables de las prácticas
+    └── src/
+        ├── theme.js          Paleta y estilos de vidrio
+        ├── context/
+        │   ├── AppContext.jsx    Sesión, pila de pantallas, alertas, avisos y sincronización
+        │   └── SolicitudesContext.jsx   Práctica «Solicitudes sin conexión»
+        ├── data/
+        │   ├── api.js            Cliente HTTP: URL del servidor, token y manejo de errores
+        │   ├── repo.js           Todas las consultas y comandos, contra el backend
+        │   ├── baseLocal.js      Abre solicitudes.db (solo la tabla de la práctica)
+        │   └── esquema.js · seed.js · repo.test.js   Capa local del prototipo anterior (ya no se usa)
+        ├── logica/
+        │   ├── inventario.js     Reglas puras (cálculos, horarios, ubicaciones, mapa)
+        │   └── inventario.test.js
+        ├── components/
+        │   ├── ui.jsx            Piezas de interfaz (botones, tarjetas, hojas, alertas…)
+        │   ├── menuInferior.jsx · fondo.jsx · titulo.jsx
+        │   └── StockProveedor.jsx · FormularioSolicitud.jsx · ListaSolicitudes.jsx   (prácticas)
+        └── screens/
+            ├── loginScreen.jsx · inicioScreen.jsx · solicitudScreen.jsx (Inventarios)
+            ├── conteoScreen.jsx · escanerScreen.jsx · mapaScreen.jsx
+            ├── reporteScreen.jsx · perfilScreen.jsx (Gestión)
+            ├── admin/            panel · conteos · programar · revision · reportes · productos · usuarios · bodegas
+            └── PublicacionesAPI · AutenticacionToken · NotificacionesPush   (prácticas) · CreateProfile (sin conectar)
 ```
+
+Dentro de este documento, las rutas que empiezan por `src/`, `informe/` o `assets/` son relativas
+a `frontend/`; las que empiezan por `backend/` o `docs/`, a la raíz del repositorio.
 
 Ojo con los nombres: `solicitudScreen.jsx` contiene **Inventarios** y `perfilScreen.jsx` contiene **Gestión**. Vienen de una versión anterior y no se renombraron.
 
@@ -84,14 +104,15 @@ Ojo con los nombres: `solicitudScreen.jsx` contiene **Inventarios** y `perfilScr
 ```
 index.js ─▶ App.js
              └─ SolicitudesProvider ─▶ AppProvider ─▶ Raiz
-                                                        ├─ sin base lista:   «Abriendo la base de datos…» (o el error si falla)
-                                                        ├─ sin usuario:      Login
-                                                        └─ con usuario:      pila de pantallas + menú inferior
+                                                        ├─ sin usuario:  Login
+                                                        └─ con usuario:  pila de pantallas + menú inferior
 ```
 
-1. `AppProvider` abre `solicitudes.db`, crea las tablas con los datos de ejemplo la primera vez y **cierra los conteos que vencieron** mientras la app estaba cerrada (RN-64).
-2. Con la base lista, `Raiz` muestra el Login o la pila de pantallas del rol.
-3. El estado que comparten todas las pantallas (`db`, `usuario`, `pila`, `version`, alertas y avisos) vive en `AppContext.jsx`.
+1. `Raiz` muestra el Login hasta que alguien entra: ya no hay que esperar a que se abra una base en el teléfono.
+2. El Login llama a `iniciarSesion`, que pide `POST /auth/login`. El servidor devuelve el usuario y un **token**; `api.js` lo guarda y lo manda en cada petición siguiente.
+3. Con la sesión abierta, `AppProvider` pide cada 15 s al servidor **cerrar los conteos que vencieron** (RN-64), ahora con el reloj del servidor y no con el del teléfono.
+4. El estado que comparten todas las pantallas (`usuario`, `pila`, `version`, alertas y avisos) vive en `AppContext.jsx`.
+5. Si el servidor rechaza el token (expiró o el administrador desactivó la cuenta), la app vuelve al Login con la alerta «Sesión terminada».
 
 ---
 
@@ -112,7 +133,7 @@ El menú inferior solo aparece en las pestañas y va **dentro** de la pantalla d
 | Operador | Inicio · Inventario · Reportes · Gestión |
 | Administrador | Panel · Conteos · Aprobar · Más |
 
-Los datos se leen con `useDatos(consulta)`: la pantalla vuelve a consultar sola cuando algo cambia (`version`). Los cronómetros usan `useAhora` y `useRestante`.
+Los datos se leen con `useDatos(consulta)`: la pantalla vuelve a consultar al servidor sola cuando algo cambia (`version`) y muestra su estado de carga mientras llega la primera respuesta. Los cronómetros usan `useAhora` y `useRestante`.
 
 ---
 
@@ -176,18 +197,35 @@ Las capas flotantes son vistas normales y no el `Modal` de React Native: así do
 
 ## 8. Manejo de datos
 
-Todo se guarda en SQLite (`solicitudes.db`), con una sola conexión para toda la app.
+Los datos del negocio están en **PostgreSQL, en el servidor**. La app los pide por HTTP:
+
+```
+pantalla → repo.js → api.js → HTTP → backend (¿token? ¿rol? ¿reglas RN-xx?) → PostgreSQL
+                                   ← { ok, titulo, mensaje } ← la misma alerta de siempre
+```
 
 | Archivo | Responsabilidad |
 |---|---|
-| `esquema.js` | Define las tablas y la versión (`PRAGMA user_version`). Si la versión es menor, borra y vuelve a sembrar los datos del negocio |
-| `seed.js` | Datos de ejemplo: usuarios, 4 bodegas, 54 productos, 6 conteos y 2 reportes. Las fechas salen de «ahora», así la demo siempre tiene un conteo en curso |
-| `repo.js` | Consultas y comandos. Cada comando devuelve `{ ok: true }` o `{ ok: false, titulo, mensaje }` con el texto exacto de la alerta |
-| `inventario.js` | Reglas puras sin base de datos |
+| `src/data/api.js` | Lo único que sabe de red: arma la URL del servidor (toma la IP de la PC desde Expo), guarda el token, sube las fotos y convierte los errores en la alerta `{ ok: false, titulo, mensaje }` |
+| `src/data/repo.js` | Las consultas y comandos que usan las pantallas. Mismos nombres que antes; cada comando devuelve `{ ok: true }` o `{ ok: false, titulo, mensaje }` |
+| `src/logica/inventario.js` | Reglas puras que la app sigue usando para dar formato en pantalla (fechas, porcentajes, el botón de Inventarios) |
+| `backend/app/servicios/` | Las reglas con base de datos: el puerto de lo que antes hacía `repo.js` dentro del celular |
+| `backend/app/logica/inventario.py` | Las mismas reglas puras, en Python, para que el servidor valide con ellas |
+| `backend/app/esquema.py` · `seed.py` | Las 8 tablas y los datos de ejemplo: usuarios, 4 bodegas, 54 productos, 6 conteos y 2 reportes |
 
-Las escrituras van en cola, de una en una, y las que tocan varias tablas van en una transacción. Las reglas se prueban con `npm test` (17 pruebas: las puras y las de SQLite en memoria con `node:sqlite`).
+Qué cambió al pasar los datos al servidor:
 
-Todas las pantallas leen de la misma base, por eso un cambio se ve en todas: un conteo finalizado aparece en el Panel, un reporte aprobado baja el stock del catálogo y una ubicación asignada pinta el mapa.
+- **La hora la pone el servidor.** Antes cada teléfono mandaba su `Date.now()`; ahora nadie adelanta su reloj para contar fuera de hora.
+- **Nadie manda su propio id.** El usuario sale del token: un operador no puede guardar el conteo de otro (RN-51) ni ver reportes ajenos (RN-58) aunque lo pida.
+- **Las contraseñas tienen hash** (bcrypt). Era el límite RN-66 del prototipo.
+- **Varios teléfonos a la vez.** Los comandos que leen y luego escriben toman el candado de la fila en PostgreSQL. Antes bastaba una cola porque había un solo celular.
+- **Las fotos de los reportes viven en el servidor** y se ven desde cualquier teléfono.
+
+Lo único que sigue en el teléfono es la tabla `solicitudes`, de la práctica «Solicitudes sin conexión»: es la parte que debe funcionar sin internet.
+
+Las reglas se prueban con `pytest` en `backend/` (44 pruebas) y con `npm test` en la app (17: las reglas puras y la práctica de solicitudes). Las pruebas de la capa de datos se portaron de `src/data/repo.test.js` a `backend/tests/test_servicios.py`, caso por caso.
+
+Todas las pantallas leen del mismo servidor, por eso un cambio se ve en todas —y ahora también en los demás teléfonos—: un conteo finalizado aparece en el Panel, un reporte aprobado baja el stock del catálogo y una ubicación asignada pinta el mapa.
 
 ---
 
@@ -211,12 +249,29 @@ Los títulos largos se encogen en el teléfono (`adjustsFontSizeToFit`); en la v
 
 ## 10. Cómo ejecutar
 
+Hacen falta **dos cosas a la vez**: el servidor y la app.
+
 ```bash
+# 1) el backend (necesita Docker), desde la raíz del repositorio
+cd backend
+docker compose up -d
+curl http://localhost:8000/salud     # debe responder {"ok":true,...}
+
+# 2) la app, en otra terminal
+cd frontend
 npm install
 npx expo start -c        # Expo Go o app de desarrollo
-npm run web              # navegador (SQLite funciona gracias a metro.config.js)
-npm test                 # reglas y base de datos
+npm run web              # navegador
+
+# pruebas (cada mitad tiene las suyas)
+cd frontend && npm test                      # reglas puras y práctica de solicitudes (17)
+cd backend && .venv/bin/python -m pytest -q  # reglas del negocio y API (44)
 ```
+
+La app toma la IP de la PC desde Expo, así que no hace falta configurar la URL del servidor.
+Si usas `expo start --tunnel` o quieres apuntar a otra máquina, pon `EXPO_PUBLIC_API_URL` en
+un `.env`. Las instrucciones completas del servidor están en
+[`../backend/README.md`](../backend/README.md).
 
 Cuentas de ejemplo:
 
@@ -225,13 +280,14 @@ Cuentas de ejemplo:
 | Operador | `estudiante@uleam.edu.ec` | `123456` |
 | Administrador | `admin@uleam.edu.ec` | `admin123` |
 
-Más cuentas de operador están en `seed.js`. Para volver al estado inicial: *Más → Restablecer datos de ejemplo* (administrador).
+Más cuentas de operador están en `backend/app/seed.py`. Para volver al estado inicial: *Más → Restablecer datos de ejemplo* (administrador), que vuelve a sembrar la base del servidor.
 
 Notas:
 
 - La cámara, la ubicación y el acelerómetro se prueban en un teléfono físico. En el navegador el escáner queda con la entrada manual y el acelerómetro no está disponible.
 - `expo-camera` es una dependencia nueva: la app de desarrollo (APK de EAS) hay que generarla otra vez para que traiga el módulo. Sin él, el Escáner sigue funcionando con *Ingresar código*.
 - En el navegador, `Alert.alert` no muestra nada; por eso la app usa sus propias alertas.
+- El celular y la PC tienen que estar en la **misma red Wi-Fi**. Si el firewall pregunta, permite el acceso en redes privadas. Cuando el servidor no se alcanza, la app muestra «Sin conexión con el servidor» con la URL que intentó.
 
 ---
 
@@ -239,15 +295,19 @@ Notas:
 
 | Elemento | Situación |
 |---|---|
-| Pantallas del operador y del administrador | Funcionando, con datos en SQLite |
-| Reglas de negocio `RN-01` a `RN-66` | Implementadas, con pruebas para las que tocan datos y horarios |
+| Pantallas del operador y del administrador | Funcionando, contra el backend |
+| Reglas de negocio `RN-01` a `RN-66` | Implementadas en el servidor, con 44 pruebas |
+| Servidor y datos compartidos entre teléfonos | **Hecho:** FastAPI + PostgreSQL en `backend/` |
+| Contraseñas | **Hecho:** hash de bcrypt y sesión con JWT (cierra el límite RN-66) |
 | Escáner con cámara, GPS y acelerómetro | Escritos; falta probarlos en un teléfono |
-| Servidor y sincronización entre teléfonos | No existe: cada teléfono tiene su propia base |
-| Contraseñas | Se guardan en texto plano (límite del prototipo) |
+| Modo sin conexión para las pantallas del negocio | Fuera de alcance: necesitan ver el servidor |
+| Recordar la sesión al cerrar la app | Pendiente: el token vive en memoria (pide `expo-secure-store`) |
+| HTTPS y despliegue fuera de la red local | Pendiente: hoy es HTTP en la Wi-Fi de la PC |
+| `src/data/esquema.js`, `seed.js`, `repo.test.js` | Capa local del prototipo anterior. Ya no se usan; se conservan como referencia del informe |
 | *Más información* en Inicio | Tarjeta sin acción: la guía no la define |
 | `CreateProfile.jsx` | No conectada y con errores |
 | Nombres de archivo que no coinciden con la pantalla | `solicitudScreen` → Inventarios, `perfilScreen` → Gestión |
 
-El detalle de los límites está en `LOGICA_DE_NEGOCIO.md` (sección 11.2) y la auditoría de huecos que dio origen a las reglas `RN-46` a `RN-66`, en la sección 9.
+El detalle de los límites está en `LOGICA_DE_NEGOCIO.md` (sección 11.2), la auditoría de huecos que dio origen a las reglas `RN-46` a `RN-66` en la sección 9, y los pendientes del servidor en `../backend/README.md` (sección 8).
 
-Siguientes pasos naturales: un backend con autenticación (contraseñas cifradas y datos compartidos), probar el escáner en un teléfono y migrar la navegación a React Navigation si hacen falta transiciones.
+Siguientes pasos naturales: probar el escáner, el GPS y el acelerómetro en un teléfono físico; guardar el token con `expo-secure-store` para no volver a entrar en cada arranque; y migrar la navegación a React Navigation si hacen falta transiciones.

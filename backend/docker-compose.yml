@@ -1,0 +1,40 @@
+# Levanta Postgres y la API:  docker compose up -d
+# La API queda en http://localhost:8000 (y en la IP de la PC, para el celular).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: inventrex
+      POSTGRES_PASSWORD: inventrex
+      POSTGRES_DB: inventrex
+    ports:
+      - "5432:5432"
+    volumes:
+      - datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inventrex -d inventrex"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://inventrex:inventrex@db:5432/inventrex
+      JWT_SECRETO: ${JWT_SECRETO:-inventrex-desarrollo-cambia-esta-llave-en-produccion}
+      SEMBRAR_AL_INICIAR: "true"
+      CORS_ORIGENES: "*"
+    ports:
+      - "8000:8000"
+    volumes:
+      # Las fotos de los reportes sobreviven a un `docker compose down`.
+      - ./fotos:/app/fotos
+      # En desarrollo, recarga el código sin reconstruir la imagen.
+      - ./app:/app/app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+volumes:
+  datos:

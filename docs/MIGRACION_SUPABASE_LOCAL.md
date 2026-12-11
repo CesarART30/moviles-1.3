@@ -2,7 +2,13 @@
 
 Cómo pasar la app de SQLite (dentro del celular) a un Supabase que corre en tu PC con Docker. La idea es que las pantallas casi no se enteren: `repo.js` conserva los mismos nombres y las mismas respuestas `{ ok, titulo, mensaje }`.
 
-> **Estado (10 dic 2026):** es un plan, todavía no hay código migrado. El SQL de esta guía no se ha corrido contra un Postgres real: se prueba solo la primera vez que hagas `supabase db reset` (Fase 1) y cualquier error sale ahí.
+> **Estado (10 dic 2026): este plan NO se siguió.** En su lugar se escribió un backend propio en
+> Python (FastAPI + PostgreSQL), que está en [`../backend/`](../backend/README.md) y ya funciona.
+> La idea de fondo es la misma —`repo.js` conserva los nombres y las respuestas `{ ok, titulo, mensaje }`,
+> las reglas se van al servidor y las contraseñas pasan a tener hash— pero la ejecución cambió:
+> en vez de funciones SQL (RPC) en Supabase, las reglas son servicios de Python con sus pruebas.
+> El documento queda como referencia de la alternativa que se evaluó. El SQL de esta guía nunca se
+> corrió contra un Postgres real.
 
 ## 1. En corto
 

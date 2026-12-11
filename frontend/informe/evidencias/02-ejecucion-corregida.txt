@@ -1,0 +1,19 @@
+✔ CP-01 · guarda una solicitud válida y la deja primera en la lista (2.955876ms)
+✔ CP-02 · rechaza campos vacíos, avisa al usuario y no toca la base (0.596989ms)
+✔ CP-03 · rechaza entradas de solo espacios (no son datos válidos) (0.311111ms)
+✔ CP-04 · recorta espacios sobrantes antes de guardar (0.453216ms)
+✔ CP-05 · acumula varias solicitudes en orden inverso de ingreso (0.470239ms)
+✔ CP-06 · sin base abierta no guarda y devuelve false (0.182305ms)
+✔ CP-07 · si SQLite falla, avisa el error y no altera la lista (0.281056ms)
+✔ CP-08 · src/components/FormularioSolicitud.jsx no referencia identificadores sin importar (70.746342ms)
+✔ CP-08 · src/components/ListaSolicitudes.jsx no referencia identificadores sin importar (7.501046ms)
+✔ CP-08 · src/context/SolicitudesContext.jsx no referencia identificadores sin importar (5.662197ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 298.541877
+exit=0
