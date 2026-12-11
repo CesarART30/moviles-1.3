@@ -1,4 +1,7 @@
 # Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+#
+# El proyecto tiene dos mitades: frontend/ (la app de Expo) y backend/ (la API de Python).
+# Lo de la API se ignora desde backend/.gitignore; lo de aquí cubre la app y la raíz.
 
 # dependencies
 node_modules/
@@ -36,9 +39,9 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-# generated native folders
-/ios
-/android
+# generated native folders (las genera `expo prebuild` dentro de frontend/)
+/frontend/ios
+/frontend/android
 
 # Clave privada de Firebase (FCM V1): nunca a Git
 *firebase-adminsdk*.json
