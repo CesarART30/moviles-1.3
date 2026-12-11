@@ -57,7 +57,8 @@ El indicador central es la **discrepancia**: el porcentaje de diferencia entre l
 
 ### 3.1 Entidades y tablas
 
-Todo vive en SQLite (`solicitudes.db`) y se define en `src/data/esquema.js`.
+Todo vive en PostgreSQL, en el servidor, y se define en `backend/app/esquema.py`. La única tabla
+que sigue en el teléfono es `solicitudes`, de la práctica sin conexión (`src/data/baseLocal.js`).
 
 | Entidad | Tabla | Qué guarda |
 |---|---|---|
@@ -402,7 +403,7 @@ Programado ──▶ (se elimina)   si el administrador lo cancela antes de su h
 | RN-63 | La bodega de un producto no cambia después de crearlo | Implementada | `guardarProducto` |
 | RN-64 | Los conteos vencidos se cierran solos al abrir la app, cada 15 s y cuando un cronómetro llega a cero | Implementada | `sincronizar`, `AppContext.jsx` |
 | RN-65 | La contraseña temporal tiene al menos 6 caracteres y se muestra una sola vez, al crear el usuario | Implementada | `guardarUsuario`, `usuarios.jsx` |
-| RN-66 | Las contraseñas se guardan en texto plano en SQLite | Límite conocido (prototipo) | `esquema.js` |
+| RN-66 | Las contraseñas se guardan con hash de bcrypt y la sesión va con un token JWT | Implementada (era límite del prototipo) | `backend/app/security.py` |
 
 ---
 
@@ -432,7 +433,7 @@ Antes de programar se recorrió cada flujo contra los demás (programar → cont
 | Editar un producto | Mover un producto de bodega o cambiar su stock a mano | Solo cambia al crearlo o por ajustes y bajas (RN-41, RN-63) |
 | App cerrada con un conteo vencido | El conteo seguiría «en curso» al volver | Se cierra al abrir, cada 15 s y al llegar a cero (RN-64) |
 | Alta de usuarios | Sin contraseña inicial definida | Temporal, de 6 o más caracteres, visible una vez (RN-65) |
-| Seguridad del prototipo | Contraseñas sin cifrar | Límite conocido (RN-66) |
+| Seguridad del prototipo | Contraseñas sin cifrar | Resuelto con el backend: hash de bcrypt (RN-66) |
 
 ---|---|---|
 | Programar «hacia atrás» | Se podía programar un conteo cuya hora de fin ya pasó | Se rechaza (RN-46) |
@@ -455,7 +456,7 @@ Antes de programar se recorrió cada flujo contra los demás (programar → cont
 | Editar un producto | Se podía mover de bodega o cambiar el stock a mano | Solo cambia al crearlo o por ajustes y bajas (RN-41, RN-63) |
 | App cerrada con un conteo vencido | El conteo seguía «en curso» al volver a abrir | Se cierra al abrir, cada 15 s y al llegar a cero (RN-64) |
 | Alta de usuarios | Faltaba definir la contraseña inicial | Temporal, de 6 o más caracteres, visible una vez (RN-65) |
-| Seguridad del prototipo | Las contraseñas no están cifradas | Se deja como límite conocido (RN-66) |
+| Seguridad del prototipo | Las contraseñas no estaban cifradas | Resuelto con el backend: hash de bcrypt y sesión con JWT (RN-66) |
 
 ---
 
@@ -569,17 +570,22 @@ Desde *Más → Restablecer datos de ejemplo* se borra todo y se vuelve a sembra
 
 ### 11.2 Límites conocidos
 
+Los dos primeros límites del prototipo ya no están: desde diciembre de 2026 hay un backend en
+Python (`backend/`) con los datos en PostgreSQL y las contraseñas con hash. En su lugar aparecen
+los límites propios de tener servidor (filas 1 a 3).
+
 | # | Límite | Qué significa | Para producción |
 |---|---|---|---|
-| 1 | Contraseñas en texto plano (RN-66) | Cualquiera con acceso al archivo de la base las lee | Servidor con contraseñas cifradas |
-| 2 | Los datos viven solo en el teléfono | Un administrador y un operador en teléfonos distintos no comparten nada | Backend con autenticación y sincronización |
-| 3 | Navegación propia sin animaciones | Funciona igual, pero sin transiciones | React Navigation si se necesitan |
-| 4 | Escáner con cámara | Se prueba en un teléfono; en el navegador o sin el módulo nativo queda la entrada manual. `expo-camera` es una dependencia nueva: un build de desarrollo propio hay que generarlo otra vez | — |
-| 5 | Fecha y hora al programar | Se eligen con chips, sin librería de calendario | Un selector nativo si hace falta |
-| 6 | Dígito de control del EAN-13 | No se valida; solo largo y dígitos (RN-42) | Validarlo cuando haya códigos reales |
-| 7 | Detector de movimiento | Solo informativo (RN-18) | Avisar «mantén el teléfono quieto» antes de la foto |
-| 8 | *Más información* en Inicio | La tarjeta no tiene acción: la guía no la define | Definirla o quitarla |
-| 9 | `CreateProfile.jsx` | No está conectada y tiene errores (falta importar `TextInput`, usa `result.cancelled`) | Eliminarla o corregirla |
+| 1 | Las pantallas del negocio necesitan conexión | Sin ver el servidor no se puede contar ni consultar (la práctica «Solicitudes sin conexión» sí funciona offline) | Cola local de cambios y sincronización |
+| 2 | La sesión no se recuerda | El token vive en memoria: al cerrar la app hay que volver a entrar | Guardarlo con `expo-secure-store` |
+| 3 | HTTP en la red local, sin HTTPS | Pensado para la Wi-Fi de la PC de desarrollo | Proxy con TLS y un `JWT_SECRETO` propio |
+| 4 | Navegación propia sin animaciones | Funciona igual, pero sin transiciones | React Navigation si se necesitan |
+| 5 | Escáner con cámara | Se prueba en un teléfono; en el navegador o sin el módulo nativo queda la entrada manual. `expo-camera` es una dependencia nueva: un build de desarrollo propio hay que generarlo otra vez | — |
+| 6 | Fecha y hora al programar | Se eligen con chips, sin librería de calendario | Un selector nativo si hace falta |
+| 7 | Dígito de control del EAN-13 | No se valida; solo largo y dígitos (RN-42) | Validarlo cuando haya códigos reales |
+| 8 | Detector de movimiento | Solo informativo (RN-18) | Avisar «mantén el teléfono quieto» antes de la foto |
+| 9 | *Más información* en Inicio | La tarjeta no tiene acción: la guía no la define | Definirla o quitarla |
+| 10 | `CreateProfile.jsx` | No está conectada y tiene errores (falta importar `TextInput`, usa `result.cancelled`) | Eliminarla o corregirla |
 
 ---
 
