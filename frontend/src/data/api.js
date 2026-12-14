@@ -1,4 +1,4 @@
-// Cliente HTTP del backend de Inventrex (FastAPI). Es lo único que sabe de red:
+// Cliente HTTP del backend de Inventrex (Laravel). Es lo único que sabe de red:
 // `repo.js` lo usa y las pantallas no se enteran de que los datos vienen de un servidor.
 import Constants from 'expo-constants';
 
@@ -102,7 +102,8 @@ export async function mandar(metodo, ruta, cuerpo, opciones = {}) {
         if (estado === 401) {
             // En el login un 401 es "credenciales incorrectas", no una sesión caducada:
             // su cuerpo ya trae el título y el mensaje que debe ver quien intenta entrar.
-            if (ruta !== '/auth/login') alCaducar();
+            // Al cerrar sesión con un token ya vencido tampoco hay nada que avisar.
+            if (ruta !== '/auth/login' && ruta !== '/auth/logout') alCaducar();
             return datos?.titulo ? datos : SESION_VENCIDA;
         }
         // 409 es una regla de negocio: el cuerpo ya trae el título y el mensaje exactos.

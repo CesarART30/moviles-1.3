@@ -1,4 +1,4 @@
-// Todas las consultas y comandos de Inventrex contra el backend de Python (FastAPI).
+// Todas las consultas y comandos de Inventrex contra el backend en Laravel (API REST + PostgreSQL).
 //
 // Los nombres y las respuestas son los mismos que cuando los datos vivían en SQLite dentro
 // del celular: las lecturas devuelven datos simples y los comandos devuelven { ok: true, ... }
@@ -6,7 +6,7 @@
 // Lo que cambió: ya no se pasa la conexión (`db`) y las reglas de negocio (RN-01 a RN-66) las
 // decide el servidor, que también pone la hora y conoce al usuario por su token.
 //
-// El contrato de cada ruta está en http://<servidor>:8000/docs
+// El contrato de cada ruta está en backend/README.md (y en backend/routes/api.php).
 import { consulta, guardarToken, leer, mandar, olvidarToken, subirFoto } from './api.js';
 
 // ---------- Sesión y usuarios ----------
@@ -15,7 +15,12 @@ export async function iniciarSesion(correo, clave) {
     if (r.ok) guardarToken(r.token);
     return r;
 }
-export const cerrarSesion = () => olvidarToken();
+// Avisa al servidor para que invalide el token (Sanctum) y lo olvida aquí. La cabecera con el
+// token se arma al llamar a `mandar`, antes de olvidarlo, así que no hace falta esperar la respuesta.
+export const cerrarSesion = () => {
+    mandar('POST', '/auth/logout');
+    olvidarToken();
+};
 
 export const listarUsuarios = () => leer('/usuarios', []);
 export const obtenerUsuario = (id) => leer(`/usuarios/${id}`);
