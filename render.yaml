@@ -1,3 +1,6 @@
+# Despliegue en Render: la API en Laravel (Docker) y su PostgreSQL.
+# Al arrancar, el contenedor corre `php artisan inventrex:preparar` (migra y siembra la demo si
+# la base está vacía; si la base la creó la versión anterior en Python, la adopta sin perder datos).
 services:
   - type: web
     name: inventrex-api
@@ -6,14 +9,15 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     plan: free
+    healthCheckPath: /salud
     envVars:
-      - key: DATABASE_URL
+      - key: DB_URL
         fromDatabase:
           name: inventrex-db
           property: connectionString
-      - key: JWT_SECRETO
-        generateValue: true
-      - key: JWT_HORAS
+      # APP_KEY: si no se define, el contenedor genera una al arrancar (la API no guarda
+      # nada cifrado, así que no importa que cambie). Si la defines, usa `php artisan key:generate --show`.
+      - key: TOKEN_HORAS
         value: "12"
       - key: SEMBRAR_AL_INICIAR
         value: "true"
@@ -21,6 +25,8 @@ services:
         value: "*"
       - key: URL_PUBLICA
         value: ""
+      - key: APP_TIMEZONE
+        value: America/Guayaquil
 
 databases:
   - name: inventrex-db

@@ -1,5 +1,5 @@
 // NOTA (dic 2026): este esquema es del prototipo anterior, cuando las tablas del negocio
-// vivían en el teléfono. Desde que hay backend las define `backend/app/esquema.py` sobre
+// vivían en el teléfono. Desde que hay backend las define `backend/database/migrations/` sobre
 // PostgreSQL. Se conserva como referencia del informe; la app ya no lo importa.
 // Tablas de Inventrex y migración. No importa expo-sqlite: recibe la conexión, así
 // las mismas sentencias se prueban en Node (src/data/repo.test.js).

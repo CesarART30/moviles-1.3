@@ -5,7 +5,7 @@ let apertura;
 // Base del teléfono. Desde que hay backend solo guarda la tabla `solicitudes`, de la práctica
 // «Solicitudes sin conexión»: es la única parte de la app que debe funcionar sin internet.
 // Las tablas del negocio (usuarios, bodegas, productos, conteos…) viven en PostgreSQL,
-// en el servidor; ver `backend/app/esquema.py` (en la raíz del repo) y `repo.js`, aquí al lado.
+// en el servidor; ver `backend/database/migrations/` (en la raíz del repo) y `repo.js`, aquí al lado.
 export function abrirBaseLocal() {
     if (!apertura) {
         apertura = openDatabaseAsync('solicitudes.db').then(async (db) => {
