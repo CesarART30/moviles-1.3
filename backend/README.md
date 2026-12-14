@@ -1,18 +1,23 @@
 # Inventrex — backend
 
-API REST en **Python (FastAPI)** con **PostgreSQL** para la app móvil Inventrex. Aquí viven
+API REST en **Laravel 12 (PHP 8.3)** con **PostgreSQL** para la app móvil Inventrex. Aquí viven
 las reglas de negocio `RN-01` a `RN-66` y los datos que antes estaban en el SQLite de cada
-teléfono, así que ahora **lo que hace un usuario sí se ve desde otro celular**.
+teléfono, así que **lo que hace un usuario sí se ve desde otro celular**.
 
 Es una de las dos mitades del repositorio; la otra es [`../frontend/`](../frontend), la app de
 Expo. Cada una tiene sus dependencias y sus pruebas, y se levantan por separado.
 
+> **De dónde viene.** La primera versión del servidor estaba en Python (FastAPI). Se migró a
+> Laravel porque la asignatura pide ese framework. Las rutas, los cuerpos, los textos de las
+> alertas y el esquema de la base son **los mismos**, así que la app no cambió. La versión en
+> Python sigue en el historial de git (commit `cad7305`).
+
 | Pieza | Antes (prototipo) | Ahora |
 |---|---|---|
-| Datos | `solicitudes.db` en el teléfono | PostgreSQL, en el servidor |
-| Reglas (`RN-xx`) | `frontend/src/data/repo.js`, dentro del celular | `backend/app/servicios/` + `backend/app/logica/inventario.py` |
+| Datos | `solicitudes.db` en el teléfono | PostgreSQL, en el servidor (migraciones de Laravel) |
+| Reglas (`RN-xx`) | `frontend/src/data/repo.js`, dentro del celular | `app/Servicios/` + `app/Logica/Inventario.php` |
 | Contraseñas | texto plano (RN-66) | hash de **bcrypt** |
-| Sesión | el objeto `usuario` en memoria | **JWT** en la cabecera `Authorization` |
+| Sesión | el objeto `usuario` en memoria | token de **Laravel Sanctum** en la cabecera `Authorization` |
 | Hora | `Date.now()` de cada teléfono | el reloj del servidor, igual para todos |
 | Fotos de reportes | ruta local del teléfono | archivo en el servidor, servido en `/fotos/…` |
 | Datos de ejemplo | botón del Panel | el mismo botón, ahora `POST /restablecer` |
@@ -28,45 +33,54 @@ Necesitas **Docker** con el plugin `compose`. Desde esta carpeta (`backend/`, do
 `docker-compose.yml`):
 
 ```bash
-cd backend
 docker compose up -d --build   # la primera vez, para construir la imagen
 docker compose up -d           # las siguientes
 ```
 
-Eso levanta dos contenedores: `db` (PostgreSQL 16) y `api` (FastAPI en el puerto 8000).
-La primera vez la API crea las tablas y siembra los datos de ejemplo sola.
+Eso levanta dos contenedores: `db` (PostgreSQL 16) y `api` (Laravel en el puerto 8000).
+Al arrancar, la API corre `php artisan inventrex:preparar`: aplica las migraciones y, si la
+base está vacía, siembra los datos de ejemplo.
 
 Comprueba que responde:
 
 ```bash
 curl http://localhost:8000/salud
-# {"ok":true,"servicio":"inventrex","ahora":1796941674658}
+# {"ok":true,"servicio":"inventrex","ahora":1797207012830}
 ```
-
-La documentación interactiva (todas las rutas, con botón para probarlas) queda en
-<http://localhost:8000/docs>.
 
 | Comando | Para qué |
 |---|---|
 | `docker compose logs -f api` | ver lo que hace el servidor |
 | `docker compose restart api` | reiniciarlo |
-| `docker compose down` | apagar (los datos sobreviven) |
-| `docker compose down -v` | apagar **y borrar la base** |
+| `docker compose exec api php artisan route:list` | ver todas las rutas |
+| `docker compose down` | apagar (los datos y las fotos sobreviven) |
+| `docker compose down -v` | apagar **y borrar la base y las fotos** |
 
-> `--host 0.0.0.0` ya está puesto en el `compose`: es lo que permite que el celular llegue
-> a tu PC. Si el firewall pregunta, permite el acceso en redes privadas.
+> El servidor escucha en `0.0.0.0`: es lo que permite que el celular llegue a tu PC. Si el
+> firewall pregunta, permite el acceso en redes privadas.
+
+### Si ya tenías la base de la versión en Python
+
+No hace falta borrarla. `inventrex:preparar` reconoce el esquema anterior (la tabla
+`esquema_version`), registra las cuatro migraciones de las tablas como ya aplicadas, borra
+`esquema_version` y solo crea la tabla nueva de los tokens. **Los datos se conservan**, y las
+contraseñas guardadas por Python (`$2b$…`) siguen sirviendo para entrar.
 
 ## 2. Levantar sin Docker
 
-Hace falta Python 3.11 o más y un PostgreSQL ya instalado.
+Hace falta **PHP 8.2 o más** con las extensiones `pdo_pgsql`, `intl` y `zip`, **Composer** y un
+PostgreSQL ya instalado con una base vacía.
 
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt
+composer install
 cp .env.example .env          # en Windows: copy .env.example .env
-# edita DATABASE_URL con tu usuario, clave y base
-.venv/bin/uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+php artisan key:generate
+# edita DB_HOST, DB_DATABASE, DB_USERNAME y DB_PASSWORD
+php artisan inventrex:preparar   # migraciones + datos de ejemplo
+php artisan serve --host=0.0.0.0 --port=8000
 ```
+
+`php artisan migrate:fresh --seed` también sirve para volver a empezar de cero.
 
 ## 3. Conectar la app
 
@@ -83,8 +97,9 @@ npx expo start
 | Operador | `estudiante@uleam.edu.ec` | `123456` |
 | Administrador | `admin@uleam.edu.ec` | `admin123` |
 
-Más cuentas de operador están en `app/seed.py`. Si necesitas apuntar a otra máquina (por
-ejemplo con `expo start --tunnel`), pon la URL en un `.env` dentro de `frontend/`:
+Más cuentas de operador están en `app/Servicios/DatosEjemplo.php`. Si necesitas apuntar a otra
+máquina (por ejemplo con `expo start --tunnel` o el servidor de Render), pon la URL en un
+`.env` dentro de `frontend/`:
 
 ```
 EXPO_PUBLIC_API_URL=http://192.168.1.50:8000
@@ -95,62 +110,75 @@ la URL que intentó, en lugar de quedarse en blanco.
 
 ## 4. Configuración
 
-Todo sale de variables de entorno (ver `.env.example`):
+Todo sale de variables de entorno (ver `.env.example`). Las propias de Inventrex están en
+`config/inventrex.php`:
 
 | Variable | Por omisión | Para qué |
 |---|---|---|
-| `DATABASE_URL` | `postgresql+asyncpg://inventrex:inventrex@localhost:5432/inventrex` | Conexión a PostgreSQL |
-| `JWT_SECRETO` | valor de ejemplo (el servidor avisa por consola) | Firma de los tokens. **Cámbialo**: 32 caracteres o más |
-| `JWT_HORAS` | `12` | Cuánto dura la sesión |
+| `APP_KEY` | vacío | Llave de Laravel. `php artisan key:generate`; el contenedor la genera si falta |
+| `DB_URL` | vacío | Conexión completa a PostgreSQL (la que da Render). Si está, manda sobre las `DB_*` |
+| `DB_HOST` · `DB_PORT` · `DB_DATABASE` · `DB_USERNAME` · `DB_PASSWORD` | `127.0.0.1` · `5432` · `inventrex` · `inventrex` · `inventrex` | Conexión a PostgreSQL por partes |
+| `TOKEN_HORAS` | `12` | Cuánto dura la sesión; al vencer, la app vuelve al login |
 | `URL_PUBLICA` | vacío | URL base de las fotos. Vacío = el host de cada petición (así el celular recibe la IP de tu PC) |
-| `SEMBRAR_AL_INICIAR` | `true` | Crear tablas y datos de ejemplo si la base está vacía |
-| `CORS_ORIGENES` | `*` | Orígenes permitidos (`*` sirve para `npm run web` en desarrollo) |
+| `SEMBRAR_AL_INICIAR` | `true` | Sembrar los datos de ejemplo si la base está vacía |
+| `CORS_ORIGENES` | `*` | Orígenes permitidos, separados por coma (`*` sirve para `npm run web`) |
+| `APP_TIMEZONE` | `America/Guayaquil` | Zona horaria de «hoy» para los conteos programados |
+| `FOTOS_DIR` | `storage/app/fotos` | Carpeta de las evidencias |
 
-`.env` y la carpeta `fotos/` no van a git.
+`.env` y las fotos no van a git.
 
 ## 5. Cómo está organizado
 
 ```
 backend/
-├── docker-compose.yml · Dockerfile · requirements*.txt · .env.example
+├── docker-compose.yml · Dockerfile · docker/ · .env.example · phpunit.xml
+├── routes/api.php           Todas las rutas, con sus middlewares de sesión y de rol
+├── bootstrap/app.php        Rutas sin prefijo /api, middlewares y el formato de los errores
+├── config/inventrex.php     Variables propias del proyecto
+├── database/
+│   ├── migrations/          Las 8 tablas (puerto de frontend/src/data/esquema.js) y los tokens
+│   └── seeders/             Llama a DatosEjemplo
 ├── app/
-│   ├── main.py          Arma la aplicación, CORS, /fotos y el arranque (crea y siembra)
-│   ├── config.py        Variables de entorno
-│   ├── db.py            Motor y una conexión por petición
-│   ├── esquema.py       Las 8 tablas en PostgreSQL (puerto de frontend/src/data/esquema.js)
-│   ├── seed.py          Datos de ejemplo (puerto de frontend/src/data/seed.js)
-│   ├── security.py      bcrypt y JWT
-│   ├── deps.py          Reloj, usuario del token, control de rol, respuestas
-│   ├── schemas.py       Cuerpos de las peticiones (Pydantic)
-│   ├── logica/
-│   │   └── inventario.py   Reglas puras, sin base ni HTTP (puerto de frontend/src/logica/inventario.js)
-│   ├── servicios/       Las reglas con base de datos (puerto de frontend/src/data/repo.js)
-│   │   ├── usuarios.py · bodegas.py · productos.py
-│   │   └── conteos.py · reportes.py · tablero.py · base.py
-│   └── routers/         Las rutas HTTP
-│       ├── auth.py · usuarios.py · bodegas.py · productos.py
-│       └── conteos.py · reportes.py · tablero.py · sistema.py
-├── fotos/               Evidencias de los reportes
-└── tests/               44 pruebas (ver sección 7)
+│   ├── Logica/Inventario.php   Reglas puras, sin base ni HTTP (puerto de frontend/src/logica/inventario.js)
+│   ├── Servicios/           Las reglas con base de datos (puerto de frontend/src/data/repo.js)
+│   │   ├── Usuarios · Bodegas · Productos · Conteos · Reportes · Tablero
+│   │   ├── Bd.php           Consultas comunes, candados y forma de las respuestas
+│   │   └── DatosEjemplo.php Datos de ejemplo (puerto de frontend/src/data/seed.js)
+│   ├── Models/              Modelos Eloquent de las 8 tablas, con sus relaciones
+│   ├── Http/
+│   │   ├── Controllers/     Las rutas HTTP: reciben, llaman al servicio y responden
+│   │   ├── Requests/        Validación de los cuerpos (Form Requests, mensajes en español)
+│   │   └── Middleware/      SesionActiva (token + cuenta activa) y SoloAdministrador
+│   ├── Rules/Entero.php     Enteros y ids dentro del rango de PostgreSQL
+│   ├── Support/             Reloj del servidor y armado de las respuestas
+│   └── Console/Commands/    inventrex:preparar (migrar + sembrar al arrancar)
+├── storage/app/fotos/       Evidencias de los reportes
+└── tests/                   51 pruebas de PHPUnit + el recorrido end-to-end (ver sección 7)
 ```
 
 Cada petición sigue el mismo camino:
 
 ```
-pantalla → repo.js → HTTP → router (¿token? ¿rol?) → servicio (reglas RN-xx) → PostgreSQL
-                                                   ← { ok, titulo, mensaje } ← la misma alerta de siempre
+pantalla → repo.js → HTTP → ruta (¿token? ¿rol?) → Form Request (¿forma?) → servicio (reglas RN-xx) → PostgreSQL
+                                                                        ← { ok, titulo, mensaje } ← la misma alerta de siempre
 ```
 
 ### Contrato de las respuestas
 
-| Código | Qué significa | Cuerpo |
+**Todas** las respuestas de error tienen la misma forma `{ ok: false, titulo, mensaje }`, así
+la app siempre puede mostrar una alerta legible:
+
+| Código | Qué significa | Ejemplo de `titulo` |
 |---|---|---|
-| `200` | Salió bien | `{ "ok": true, … }` |
-| `409` | Una **regla de negocio** rechazó la acción | `{ "ok": false, "titulo": …, "mensaje": … }` |
-| `401` | Sin token, token vencido o credenciales malas | `{ "ok": false, … }` o `{ "detail": … }` |
-| `403` | El rol no alcanza (p. ej. un operador pidiendo el Panel) | `{ "detail": … }` |
-| `404` | No existe | `{ "detail": … }` |
-| `422` | El cuerpo no tiene la forma esperada | detalle de Pydantic |
+| `200` | Salió bien: `{ "ok": true, … }` | — |
+| `409` | Una **regla de negocio** rechazó la acción | el texto exacto de la alerta, p. ej. «Conteo cerrado» |
+| `401` | Sin token, token vencido o revocado, cuenta desactivada o credenciales malas | «Sesión terminada» |
+| `403` | El rol no alcanza (un operador pidiendo el Panel) | «Acción no permitida» |
+| `404` | No existe el registro o la ruta | «No encontrado» |
+| `413` · `415` | Foto de más de 8 MB, o que no es JPEG, PNG ni WebP | «Foto muy pesada», «Formato no válido» |
+| `422` | El cuerpo no tiene la forma esperada (además trae `errores` por campo) | «Datos no válidos» |
+| `429` | Demasiados intentos de inicio de sesión (10 por minuto) | «Demasiados intentos» |
+| `500` | Fallo no previsto (queda completo en el log del servidor) | «Error del servidor» |
 
 El `409` es a propósito: `titulo` y `mensaje` son el **texto exacto** de la alerta que ve
 el usuario en el celular, igual que devolvía `repo.js`. La app mira `ok` en el cuerpo, no
@@ -158,6 +186,16 @@ el código. Cuando una regla rechaza la acción, la transacción se deshace comp
 
 ### Detalles del diseño
 
+- **Sesión con Sanctum.** `POST /auth/login` crea un *personal access token* con fecha de
+  vencimiento (`TOKEN_HORAS`); en la base se guarda solo su hash. `POST /auth/logout` lo borra,
+  así que deja de servir aunque alguien lo haya copiado. El middleware `SesionActiva` además
+  rechaza a una cuenta que el administrador desactivó, aunque su token siga vigente.
+- **Seguridad de las credenciales.** Las claves se guardan con bcrypt y nunca salen en las
+  respuestas (`clave` está oculta en el modelo). El login tiene límite de intentos por correo
+  e IP.
+- **Validación en dos capas.** Los Form Requests rechazan lo que no tiene forma (un texto donde
+  va un número, un id fuera de rango) con 422. Las reglas del negocio las decide el servicio y
+  responden 409 con el texto de la alerta, para que el usuario entienda qué pasó.
 - **Nombres**: las columnas son `snake_case` en PostgreSQL y las respuestas salen en
   `camelCase` (`bodega_id` → `bodegaId`), así las pantallas reciben los mismos objetos que
   les daba SQLite. Los `boolean` salen como `0`/`1` por lo mismo.
@@ -166,29 +204,25 @@ el código. Cuando una regla rechaza la acción, la transacción se deshace comp
   conteo de otro ni ver los reportes ajenos (RN-51, RN-58) aunque lo pida.
 - **Varios celulares a la vez**: los comandos que leen y luego escriben toman el candado de
   la fila (`SELECT … FOR UPDATE`), y el cierre automático de conteos usa
-  `FOR UPDATE SKIP LOCKED`. En el prototipo bastaba una cola porque había un solo teléfono.
-- **Fotos**: `POST /reportes/foto` guarda el archivo con un nombre aleatorio y devuelve su
-  ruta; al leer un reporte, `foto` vuelve como URL absoluta, lista para `<Image>`.
-- **Tope de las cantidades** (`MAX_CANTIDAD` en `logica/inventario.py`): lo contado, las
+  `FOR UPDATE SKIP LOCKED`. Hay una prueba con dos conexiones reales que lo comprueba.
+- **Fotos**: `POST /reportes/foto` revisa el contenido real del archivo (no la extensión),
+  lo guarda con un nombre aleatorio y devuelve su ruta; al leer un reporte, `foto` vuelve
+  como URL absoluta, lista para `<Image>`.
+- **Tope de las cantidades** (`MAX_CANTIDAD` en `Logica/Inventario.php`): lo contado, las
   unidades de un reporte, el stock y el mínimo no pasan de 2 147 483 647, que es lo que
-  aguanta una columna `integer`. El prototipo guardaba en SQLite, cuyos enteros son de 64
-  bits, así que este límite es nuevo. Lo valida el servicio —no Pydantic— para que la app
-  reciba la alerta con su texto en vez de un 422 que no sabría explicar. Los **ids**, en
-  cambio, sí se acotan en el esquema y en la ruta (`IdRuta` en `deps.py`): no los escribe
-  nadie a mano, así que un 422 está bien.
-- **Red de seguridad**: cualquier fallo no previsto se registra completo en el log del
-  servidor y sale como `{ ok: false, "Error del servidor", … }` con código 500, para que la
-  app muestre una alerta legible en lugar de un código HTTP suelto.
+  aguanta una columna `integer`. Lo valida el servicio para que la app reciba la alerta con
+  su texto en vez de un 422 que no sabría explicar.
 
 ## 6. Las rutas
 
-Están todas en <http://localhost:8000/docs>. Resumen:
+`php artisan route:list` las muestra todas. Resumen:
 
 | Método y ruta | Rol | Qué hace |
 |---|---|---|
 | `GET /salud` | — | Comprobar que la API y la base responden |
 | `POST /auth/login` | — | Iniciar sesión; devuelve `usuario` y `token` |
 | `GET /auth/yo` | cualquiera | El usuario del token |
+| `POST /auth/logout` | cualquiera | Cerrar sesión: el token queda invalidado |
 | `POST /sincronizar` | cualquiera | Cerrar los conteos vencidos (RN-26, RN-64) |
 | `POST /restablecer` | admin | Volver a los datos de ejemplo |
 | `GET /usuarios` · `GET /usuarios/{id}` | admin | Listar y ver usuarios |
@@ -218,6 +252,7 @@ Están todas en <http://localhost:8000/docs>. Resumen:
 | `GET /tablero/bodegas` | cualquiera | Último conteo por bodega (pantalla Gestión) |
 | `GET /tablero/mapa/{bodegaId}` | cualquiera | Plano con el estado de cada estante (RN-31, RN-52) |
 | `GET /tablero/panel` · `GET /tablero/totales` | admin | Panel y pantalla Más |
+| `GET /fotos/{nombre}` | — | Descargar una evidencia |
 
 Ejemplo completo con `curl`:
 
@@ -231,43 +266,69 @@ curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8000/tablero/panel | 
 
 ## 7. Pruebas
 
+### PHPUnit (51 pruebas)
+
+Con Docker no hace falta tener PHP instalado:
+
 ```bash
-.venv/bin/python -m pytest -q          # las 44
-.venv/bin/python -m pytest tests/test_inventario.py -q   # solo las que no tocan la base
+docker compose run --rm pruebas     # construye la imagen de pruebas y corre las 51
+```
+
+Sin Docker (con PHP, Composer y PostgreSQL locales):
+
+```bash
+php artisan test
+php artisan test --testsuite=Unit    # solo las que no tocan la base
 ```
 
 | Archivo | Qué prueba |
 |---|---|
-| `tests/test_inventario.py` | Las 7 pruebas de `frontend/src/logica/inventario.test.js`, caso por caso, más el tope de las cantidades. No tocan la base |
-| `tests/test_servicios.py` | Las 10 pruebas de `frontend/src/data/repo.test.js`, contra PostgreSQL real |
-| `tests/test_api.py` | 26 pruebas de la capa HTTP: sesión, permisos por rol, contrato de errores, foto de evidencia y cantidades fuera de rango |
+| `tests/Unit/InventarioTest.php` | Las 7 pruebas de `frontend/src/logica/inventario.test.js`, caso por caso, más el tope de las cantidades. No tocan la base |
+| `tests/Feature/ServiciosTest.php` | Las pruebas de `frontend/src/data/repo.test.js`, contra PostgreSQL real |
+| `tests/Feature/ConcurrenciaTest.php` | Dos conexiones a la vez: el cierre automático salta las filas que otra tiene tomadas |
+| `tests/Feature/ApiTest.php` | 33 pruebas de la capa HTTP: inicio y cierre de sesión, token vencido, límite de intentos, permisos por rol, contrato de errores, foto de evidencia y cantidades fuera de rango |
 
-Las dos primeras son el **puerto literal** de las pruebas que tenía la app en JavaScript:
-mismos números de la guía (15 %, 8 %, 22 %, 12,5 % de promedio, 54 productos, 41 en la
-Bodega A, 23 estantes con producto) y los mismos textos de alerta. Si el puerto a Python
+Las de lógica y servicios son el **puerto literal** de las pruebas que tenía la app en
+JavaScript: mismos números de la guía (15 %, 8 %, 22 %, 12,5 % de promedio, 54 productos, 41
+en la Bodega A, 23 estantes con producto) y los mismos textos de alerta. Si el puerto a PHP
 hubiera cambiado una regla, estas pruebas fallarían.
 
-Las que tocan la base usan una base aparte, `inventrex_test`, que crean y siembran de cero
-en cada prueba. Si no hay PostgreSQL a la vista, esas pruebas se **saltan** y quedan las
-puras. Para apuntar a otro servidor:
+Las que tocan la base usan una base aparte, **`inventrex_test`** (el contenedor `db` la crea
+sola la primera vez; sin Docker, créala a mano). Las pruebas se niegan a correr contra una
+base cuyo nombre no termine en `_test` (`tests/TestCase.php`), para no borrar datos reales.
+
+### End-to-end (55 comprobaciones)
+
+`tests/e2e.sh` recorre por HTTP, contra el servidor levantado, lo que hacen el operador y el
+administrador en la app: sesión, CORS, escaneo y ubicación, conteo completo, foto de
+evidencia, reportes, aprobaciones, CRUD de bodegas, productos y usuarios, programación de
+conteos y cierre de sesión. Necesita `curl` y `jq`.
 
 ```bash
-TEST_DATABASE_URL=postgresql+asyncpg://usuario:clave@host:5432/inventrex_test \
-  .venv/bin/python -m pytest -q
+bash tests/e2e.sh                          # contra http://localhost:8000
+bash tests/e2e.sh http://192.168.1.20:8000
 ```
 
-## 8. Pendientes conocidos
+> Empieza con `POST /restablecer`: deja la base con los datos de ejemplo.
+
+## 8. Despliegue en Render
+
+`../render.yaml` describe el servicio (Docker, carpeta `backend/`) y su base PostgreSQL.
+Render pasa `DB_URL` desde la base. `APP_KEY` se genera en el arranque si no la defines (la API
+no guarda nada cifrado, así que no importa que cambie); si prefieres fijarla, usa
+`php artisan key:generate --show`. La comprobación de salud usa `GET /salud`.
+
+## 9. Pendientes conocidos
 
 - **Solo con conexión.** Las pantallas del negocio necesitan ver el servidor. El modo sin
   conexión quedó fuera (la práctica «Solicitudes sin conexión» sigue guardando en el
   teléfono y no depende del backend).
-- **La sesión no se recuerda.** El token vive en memoria: al cerrar la app hay que volver a
-  entrar, igual que en el prototipo. Guardarlo pide `expo-secure-store`.
-- **Sin HTTPS.** Pensado para la red local de desarrollo. Para salir de ahí hace falta un
-  proxy con TLS y un `JWT_SECRETO` de verdad.
-- **Sin migraciones incrementales.** `esquema_version` reemplaza al `PRAGMA user_version`: si
-  sube la versión, se recrea y se vuelve a sembrar. Para datos reales toca Alembic.
-- **Las fotos se guardan en el disco del servidor**, no en un almacenamiento aparte.
+- **La sesión no se recuerda.** El token vive en memoria en la app: al cerrarla hay que volver
+  a entrar. Guardarlo pide `expo-secure-store`.
+- **Sin HTTPS en local.** Pensado para la red de desarrollo. En Render el HTTPS lo pone la
+  plataforma.
+- **Las fotos se guardan en el disco del servidor**, no en un almacenamiento aparte (en Render
+  sin disco persistente se pierden al redesplegar).
 - **Fotos huérfanas.** La evidencia se sube antes de crear el reporte (`POST /reportes/foto` y
-  luego `POST /reportes`). Si una regla rechaza el reporte, el archivo ya subido queda sin dueño
-  en `fotos/`. No molesta a nadie, pero conviene una limpieza periódica si se usa en serio.
+  luego `POST /reportes`). Si una regla rechaza el reporte, el archivo ya subido queda sin dueño.
+  No molesta a nadie, pero conviene una limpieza periódica si se usa en serio.

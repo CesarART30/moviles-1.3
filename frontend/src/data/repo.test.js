@@ -1,6 +1,6 @@
 // NOTA (dic 2026): estas pruebas comprobaban `repo.js` cuando era la capa de datos sobre
 // SQLite. `repo.js` ahora habla con el backend, así que estas 10 pruebas se portaron a
-// `backend/tests/test_servicios.py` (en la raíz del repo), caso por caso, y corren con pytest.
+// `backend/tests/Feature/ServiciosTest.php` (en la raíz del repo), caso por caso, y corren con PHPUnit.
 // Este archivo queda como referencia y ya no entra en `npm test`.
 // Prueba la capa de datos con SQLite real en memoria (node:sqlite). Corre con `npm test`.
 import test from 'node:test';
