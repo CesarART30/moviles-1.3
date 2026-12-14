@@ -1,5 +1,5 @@
 // NOTA (dic 2026): datos de ejemplo del prototipo anterior. Ahora los siembra el servidor:
-// `backend/app/seed.py` (mismo contenido, mismas cifras). La app ya no lo importa.
+// `backend/app/Servicios/DatosEjemplo.php` (mismo contenido, mismas cifras). La app ya no lo importa.
 // Datos de ejemplo de la guía de diseño. Las fechas salen de "ahora", así la demo siempre tiene
 // un conteo en curso con tiempo disponible. Los números (15 %, 8 %, 22 %, 5 %…) son los de la guía.
 const MIN = 60e3;

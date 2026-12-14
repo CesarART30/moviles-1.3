@@ -9,6 +9,8 @@ from docx import Document
 from docx.shared import Pt, Cm
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
+import utils.transport
+import utils.session
 MONO = "Consolas"
 
 

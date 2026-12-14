@@ -57,7 +57,7 @@ El indicador central es la **discrepancia**: el porcentaje de diferencia entre l
 
 ### 3.1 Entidades y tablas
 
-Todo vive en PostgreSQL, en el servidor, y se define en `backend/app/esquema.py`. La única tabla
+Todo vive en PostgreSQL, en el servidor, y se define en las migraciones de `backend/database/migrations/`. La única tabla
 que sigue en el teléfono es `solicitudes`, de la práctica sin conexión (`src/data/baseLocal.js`).
 
 | Entidad | Tabla | Qué guarda |
@@ -403,7 +403,7 @@ Programado ──▶ (se elimina)   si el administrador lo cancela antes de su h
 | RN-63 | La bodega de un producto no cambia después de crearlo | Implementada | `guardarProducto` |
 | RN-64 | Los conteos vencidos se cierran solos al abrir la app, cada 15 s y cuando un cronómetro llega a cero | Implementada | `sincronizar`, `AppContext.jsx` |
 | RN-65 | La contraseña temporal tiene al menos 6 caracteres y se muestra una sola vez, al crear el usuario | Implementada | `guardarUsuario`, `usuarios.jsx` |
-| RN-66 | Las contraseñas se guardan con hash de bcrypt y la sesión va con un token JWT | Implementada (era límite del prototipo) | `backend/app/security.py` |
+| RN-66 | Las contraseñas se guardan con hash de bcrypt y la sesión va con un token de Laravel Sanctum que vence y se revoca al cerrar sesión | Implementada (era límite del prototipo) | `backend/app/Http/Controllers/AuthController.php` · `app/Http/Middleware/SesionActiva.php` |
 
 ---
 
@@ -456,7 +456,7 @@ Antes de programar se recorrió cada flujo contra los demás (programar → cont
 | Editar un producto | Se podía mover de bodega o cambiar el stock a mano | Solo cambia al crearlo o por ajustes y bajas (RN-41, RN-63) |
 | App cerrada con un conteo vencido | El conteo seguía «en curso» al volver a abrir | Se cierra al abrir, cada 15 s y al llegar a cero (RN-64) |
 | Alta de usuarios | Faltaba definir la contraseña inicial | Temporal, de 6 o más caracteres, visible una vez (RN-65) |
-| Seguridad del prototipo | Las contraseñas no estaban cifradas | Resuelto con el backend: hash de bcrypt y sesión con JWT (RN-66) |
+| Seguridad del prototipo | Las contraseñas no estaban cifradas | Resuelto con el backend: hash de bcrypt y sesión con token de Sanctum (RN-66) |
 
 ---
 
@@ -570,15 +570,15 @@ Desde *Más → Restablecer datos de ejemplo* se borra todo y se vuelve a sembra
 
 ### 11.2 Límites conocidos
 
-Los dos primeros límites del prototipo ya no están: desde diciembre de 2026 hay un backend en
-Python (`backend/`) con los datos en PostgreSQL y las contraseñas con hash. En su lugar aparecen
+Los dos primeros límites del prototipo ya no están: desde diciembre de 2026 hay un backend propio
+(`backend/`, hoy en Laravel) con los datos en PostgreSQL y las contraseñas con hash. En su lugar aparecen
 los límites propios de tener servidor (filas 1 a 3).
 
 | # | Límite | Qué significa | Para producción |
 |---|---|---|---|
 | 1 | Las pantallas del negocio necesitan conexión | Sin ver el servidor no se puede contar ni consultar (la práctica «Solicitudes sin conexión» sí funciona offline) | Cola local de cambios y sincronización |
 | 2 | La sesión no se recuerda | El token vive en memoria: al cerrar la app hay que volver a entrar | Guardarlo con `expo-secure-store` |
-| 3 | HTTP en la red local, sin HTTPS | Pensado para la Wi-Fi de la PC de desarrollo | Proxy con TLS y un `JWT_SECRETO` propio |
+| 3 | HTTP en la red local, sin HTTPS | Pensado para la Wi-Fi de la PC de desarrollo | Proxy con TLS (en Render lo pone la plataforma) |
 | 4 | Navegación propia sin animaciones | Funciona igual, pero sin transiciones | React Navigation si se necesitan |
 | 5 | Escáner con cámara | Se prueba en un teléfono; en el navegador o sin el módulo nativo queda la entrada manual. `expo-camera` es una dependencia nueva: un build de desarrollo propio hay que generarlo otra vez | — |
 | 6 | Fecha y hora al programar | Se eligen con chips, sin librería de calendario | Un selector nativo si hace falta |

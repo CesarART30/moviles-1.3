@@ -15,7 +15,7 @@ Hay **dos roles**:
 - **Operador:** ve su conteo del día, cuenta productos (con el escáner si quiere), asigna ubicaciones, reporta defectos con foto y consulta el estado de las revisiones.
 - **Administrador:** programa conteos, revisa y aprueba los ajustes (o pide un reconteo), aprueba o rechaza reportes y mantiene el catálogo, los usuarios y las bodegas.
 
-La app tiene **dos partes**: las pantallas en React Native y un **backend en Python** (FastAPI + PostgreSQL) que guarda los datos y decide las reglas. Como los datos están en el servidor, lo que hace un usuario **sí se ve desde otro teléfono**. El backend está en [`../backend/`](../backend/README.md).
+La app tiene **dos partes**: las pantallas en React Native y un **backend en Laravel** (PHP + PostgreSQL) que guarda los datos y decide las reglas. Como los datos están en el servidor, lo que hace un usuario **sí se ve desde otro teléfono**. El backend está en [`../backend/`](../backend/README.md).
 
 ---
 
@@ -38,12 +38,12 @@ Del lado del servidor (`backend/`):
 
 | Tecnología | Para qué se usa |
 |---|---|
-| Python 3.11+ con FastAPI | La API REST, con documentación automática en `/docs` |
-| PostgreSQL 16 | Los datos del negocio |
-| SQLAlchemy (async) + asyncpg | Las consultas |
-| bcrypt y PyJWT | Contraseñas con hash y sesión con token |
+| PHP 8.3 con Laravel 12 | La API REST: rutas, Form Requests para validar, middlewares de sesión y rol |
+| PostgreSQL 16 | Los datos del negocio, con migraciones de Laravel |
+| Eloquent y el Query Builder (`DB`) | Los modelos y las consultas |
+| bcrypt y Laravel Sanctum | Contraseñas con hash y sesión con token que vence y se revoca |
 | Docker Compose | Levantar base y API con un comando |
-| pytest | Las 44 pruebas del servidor |
+| PHPUnit | Las 51 pruebas del servidor, más `tests/e2e.sh` (55 comprobaciones end-to-end) |
 
 El lenguaje de la app es JavaScript con JSX. No se usa TypeScript ni librerías de navegación: la pila de pantallas es propia (sección 5).
 
@@ -56,7 +56,7 @@ El proyecto tiene **dos mitades independientes**, cada una con sus dependencias 
 ```
 inventrex/
 ├── docs/                     Documentación de todo el sistema (esta carpeta)
-├── backend/                  El servidor en Python (ver backend/README.md)
+├── backend/                  El servidor en Laravel (ver backend/README.md)
 ├── practica-api-laravel/     Práctica aparte: API en Laravel + su propia app de Expo
 └── frontend/                 La app de Expo
     ├── index.js              Punto de entrada: registra App en Expo
@@ -209,9 +209,9 @@ pantalla → repo.js → api.js → HTTP → backend (¿token? ¿rol? ¿reglas R
 | `src/data/api.js` | Lo único que sabe de red: arma la URL del servidor (toma la IP de la PC desde Expo), guarda el token, sube las fotos y convierte los errores en la alerta `{ ok: false, titulo, mensaje }` |
 | `src/data/repo.js` | Las consultas y comandos que usan las pantallas. Mismos nombres que antes; cada comando devuelve `{ ok: true }` o `{ ok: false, titulo, mensaje }` |
 | `src/logica/inventario.js` | Reglas puras que la app sigue usando para dar formato en pantalla (fechas, porcentajes, el botón de Inventarios) |
-| `backend/app/servicios/` | Las reglas con base de datos: el puerto de lo que antes hacía `repo.js` dentro del celular |
-| `backend/app/logica/inventario.py` | Las mismas reglas puras, en Python, para que el servidor valide con ellas |
-| `backend/app/esquema.py` · `seed.py` | Las 8 tablas y los datos de ejemplo: usuarios, 4 bodegas, 54 productos, 6 conteos y 2 reportes |
+| `backend/app/Servicios/` | Las reglas con base de datos: el puerto de lo que antes hacía `repo.js` dentro del celular |
+| `backend/app/Logica/Inventario.php` | Las mismas reglas puras, en PHP, para que el servidor valide con ellas |
+| `backend/database/migrations/` · `app/Servicios/DatosEjemplo.php` | Las 8 tablas y los datos de ejemplo: usuarios, 4 bodegas, 54 productos, 6 conteos y 2 reportes |
 
 Qué cambió al pasar los datos al servidor:
 
@@ -223,7 +223,7 @@ Qué cambió al pasar los datos al servidor:
 
 Lo único que sigue en el teléfono es la tabla `solicitudes`, de la práctica «Solicitudes sin conexión»: es la parte que debe funcionar sin internet.
 
-Las reglas se prueban con `pytest` en `backend/` (44 pruebas) y con `npm test` en la app (17: las reglas puras y la práctica de solicitudes). Las pruebas de la capa de datos se portaron de `src/data/repo.test.js` a `backend/tests/test_servicios.py`, caso por caso.
+Las reglas se prueban con PHPUnit en `backend/` (51 pruebas, más 55 comprobaciones end-to-end en `tests/e2e.sh`) y con `npm test` en la app (17: las reglas puras y la práctica de solicitudes). Las pruebas de la capa de datos se portaron de `src/data/repo.test.js` a `backend/tests/Feature/ServiciosTest.php`, caso por caso.
 
 Todas las pantallas leen del mismo servidor, por eso un cambio se ve en todas —y ahora también en los demás teléfonos—: un conteo finalizado aparece en el Panel, un reporte aprobado baja el stock del catálogo y una ubicación asignada pinta el mapa.
 
@@ -265,7 +265,8 @@ npm run web              # navegador
 
 # pruebas (cada mitad tiene las suyas)
 cd frontend && npm test                      # reglas puras y práctica de solicitudes (17)
-cd backend && .venv/bin/python -m pytest -q  # reglas del negocio y API (44)
+cd backend && docker compose run --rm pruebas  # reglas del negocio y API (51, PHPUnit)
+cd backend && bash tests/e2e.sh               # recorrido end-to-end contra el servidor (55)
 ```
 
 La app toma la IP de la PC desde Expo, así que no hace falta configurar la URL del servidor.
@@ -280,7 +281,7 @@ Cuentas de ejemplo:
 | Operador | `estudiante@uleam.edu.ec` | `123456` |
 | Administrador | `admin@uleam.edu.ec` | `admin123` |
 
-Más cuentas de operador están en `backend/app/seed.py`. Para volver al estado inicial: *Más → Restablecer datos de ejemplo* (administrador), que vuelve a sembrar la base del servidor.
+Más cuentas de operador están en `backend/app/Servicios/DatosEjemplo.php`. Para volver al estado inicial: *Más → Restablecer datos de ejemplo* (administrador), que vuelve a sembrar la base del servidor.
 
 Notas:
 
@@ -296,9 +297,9 @@ Notas:
 | Elemento | Situación |
 |---|---|
 | Pantallas del operador y del administrador | Funcionando, contra el backend |
-| Reglas de negocio `RN-01` a `RN-66` | Implementadas en el servidor, con 44 pruebas |
-| Servidor y datos compartidos entre teléfonos | **Hecho:** FastAPI + PostgreSQL en `backend/` |
-| Contraseñas | **Hecho:** hash de bcrypt y sesión con JWT (cierra el límite RN-66) |
+| Reglas de negocio `RN-01` a `RN-66` | Implementadas en el servidor, con 51 pruebas |
+| Servidor y datos compartidos entre teléfonos | **Hecho:** Laravel + PostgreSQL en `backend/` |
+| Contraseñas | **Hecho:** hash de bcrypt y sesión con token de Sanctum (cierra el límite RN-66) |
 | Escáner con cámara, GPS y acelerómetro | Escritos; falta probarlos en un teléfono |
 | Modo sin conexión para las pantallas del negocio | Fuera de alcance: necesitan ver el servidor |
 | Recordar la sesión al cerrar la app | Pendiente: el token vive en memoria (pide `expo-secure-store`) |

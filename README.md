@@ -7,7 +7,7 @@ El repositorio tiene **dos mitades independientes**:
 
 | Carpeta | Qué es | Cómo se levanta |
 |---|---|---|
-| [`backend/`](./backend) | API REST en Python (FastAPI) con PostgreSQL. Aquí viven las reglas de negocio y los datos | `docker compose up -d` |
+| [`backend/`](./backend) | API REST en Laravel 12 (PHP) con PostgreSQL. Aquí viven las reglas de negocio y los datos | `docker compose up -d` |
 | [`frontend/`](./frontend) | La app móvil en React Native + Expo | `npx expo start` |
 
 Además:
@@ -32,7 +32,8 @@ curl http://localhost:8000/salud
 # {"ok":true,"servicio":"inventrex","ahora":...}
 ```
 
-La documentación interactiva de la API queda en <http://localhost:8000/docs>.
+La lista de rutas sale con `docker compose exec api php artisan route:list` y está explicada en
+[`backend/README.md`](./backend/README.md).
 
 **2. La app:**
 
@@ -60,8 +61,9 @@ Para volver al estado inicial: *Más → Restablecer datos de ejemplo* (como adm
 Cada mitad tiene las suyas:
 
 ```bash
-cd backend  && .venv/bin/python -m pytest -q   # 44: reglas de negocio y API
-cd frontend && npm test                        # 17: reglas puras y práctica de solicitudes
+cd backend  && docker compose run --rm pruebas  # 51 (PHPUnit): reglas de negocio y API
+cd backend  && bash tests/e2e.sh                # 55: recorrido end-to-end por HTTP
+cd frontend && npm test                         # 17: reglas puras y práctica de solicitudes
 ```
 
 ## Por dónde empezar a leer
